@@ -37,23 +37,23 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto animate-modal-pop flex items-center justify-between gap-3 p-3.5 rounded-2xl border shadow-xl backdrop-blur-xl ${
+            className={`pointer-events-auto animate-modal-pop flex items-center justify-between gap-3 p-3.5 rounded-xl border shadow-lg bg-white text-zinc-950 ${
               toast.type === 'success'
-                ? 'bg-white/95 border-blue-200 text-slate-900 shadow-blue-900/10'
+                ? 'border-blue-600'
                 : toast.type === 'error'
-                ? 'bg-white/95 border-pink-300 text-slate-900 shadow-pink-900/10'
-                : 'bg-white/95 border-orange-200 text-slate-900 shadow-slate-900/10'
+                ? 'border-rose-300'
+                : 'border-zinc-900'
             }`}
           >
             <div className="flex items-center gap-2.5 text-sm font-semibold">
-              {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
-              {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-pink-600 shrink-0" />}
-              {toast.type === 'info' && <Info className="w-4 h-4 text-orange-500 shrink-0" />}
+              {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-blue-700 shrink-0" />}
+              {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+              {toast.type === 'info' && <Info className="w-4 h-4 text-zinc-950 shrink-0" />}
               <span>{toast.message}</span>
             </div>
             <button
               onClick={() => removeToast(toast.id)}
-              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
+              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-zinc-950 transition"
               aria-label="Close notification"
             >
               <X className="w-3.5 h-3.5" />

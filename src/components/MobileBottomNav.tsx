@@ -27,7 +27,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         const Icon = item.icon;
         const active =
           currentTab === item.id || (item.id === 'chat' && currentTab === 'dms');
-        const isReels = item.id === 'reels';
         return (
           <button
             key={item.id}

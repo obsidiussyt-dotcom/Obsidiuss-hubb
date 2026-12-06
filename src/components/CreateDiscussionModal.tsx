@@ -169,7 +169,7 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
               >
                 {submitting ? 'Publishing...' : 'Create Topic'}
               </button>

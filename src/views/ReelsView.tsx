@@ -414,14 +414,14 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       {/* Top Instagram-Style Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-orange-500 via-pink-500 to-blue-600 bg-clip-text text-transparent">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
             Vertical Reels Studio
           </p>
-          <h1 className="font-display text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
+          <h1 className="font-display text-2xl sm:text-4xl font-black text-zinc-950 tracking-tight">
             OBSIDIUSS Reels
           </h1>
           <p className="text-xs text-slate-500">
-            Double-tap to heart, swipe up/down on mobile, or switch to Explore Grid.
+            Double-tap to like, swipe up/down on mobile, or switch to Explore Grid.
           </p>
         </div>
 
@@ -433,8 +433,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               onClick={() => setViewMode('feed')}
               className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 viewMode === 'feed'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-blue-700 shadow-xs'
+                  : 'text-slate-600 hover:text-zinc-950'
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -445,8 +445,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               onClick={() => setViewMode('grid')}
               className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 viewMode === 'grid'
-                  ? 'bg-white text-pink-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-blue-700 shadow-xs'
+                  : 'text-slate-600 hover:text-zinc-950'
               }`}
             >
               <Grid className="w-3.5 h-3.5" />
@@ -468,7 +468,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               }
               setIsCreateOpen(true);
             }}
-            className="min-h-[42px] inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-pink-500 to-orange-500 text-white text-xs font-bold shadow-lg shadow-pink-500/20 hover:opacity-95 transition active:scale-95 shrink-0"
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Create Reel</span>
@@ -494,8 +494,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 className="flex flex-col items-center gap-1.5 shrink-0 group w-[72px]"
               >
                 <div
-                  className={`p-[2.5px] rounded-full transition-transform duration-200 group-hover:scale-105 ${
-                    isSelected ? 'ig-ring shadow-md shadow-pink-500/25' : 'ig-ring opacity-85'
+                  className={`p-[2px] rounded-full transition-transform duration-200 group-hover:scale-105 ${
+                    isSelected ? 'border-2 border-blue-700 shadow-sm' : 'border-2 border-slate-200'
                   }`}
                 >
                   <div className="p-[2px] bg-white rounded-full">
@@ -547,12 +547,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
       {/* Stage / Explore Grid / Empty State */}
       {filteredReels.length === 0 ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-12 sm:p-16 text-center space-y-4 shadow-sm">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-100 via-pink-100 to-blue-100 flex items-center justify-center mx-auto">
-            <Film className="w-8 h-8 text-pink-600" />
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 sm:p-16 text-center space-y-4 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto">
+            <Film className="w-8 h-8 text-blue-700" />
           </div>
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               {categoryFilter === 'Saved' ? 'No saved reels yet' : 'No reels published yet'}
             </h2>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -565,7 +565,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             <button
               type="button"
               onClick={() => (user ? setIsCreateOpen(true) : openAuth())}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-pink-500 to-orange-500 text-white text-xs font-bold shadow-md transition active:scale-95"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>Publish First Reel</span>
@@ -593,7 +593,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-br from-blue-900 via-slate-900 to-pink-900 flex flex-col items-center justify-center p-4 text-center gap-2">
+                <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-900 flex flex-col items-center justify-center p-4 text-center gap-2">
                   <Film className="w-8 h-8 text-white/70" />
                   <span className="text-xs font-bold text-white/90 line-clamp-2">{reel.title}</span>
                 </div>
@@ -603,17 +603,17 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
               </div>
               <div className="absolute inset-x-0 bottom-0 p-3 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-orange-300">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
                   {reel.category}
                 </p>
                 <p className="text-xs font-bold text-white line-clamp-1">{reel.title}</p>
-                <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-200">
+                <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-200 tabular-nums">
                   <span className="flex items-center gap-1">
-                    <Heart className="w-3 h-3 text-pink-400 fill-current" />
+                    <Heart className="w-3 h-3 text-blue-400 fill-current" />
                     {reel.likesCount || 0}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Eye className="w-3 h-3 text-sky-400" />
+                    <Eye className="w-3 h-3 text-white" />
                     {reel.viewsCount || 0}
                   </span>
                 </div>
@@ -675,8 +675,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   }
                   if (videoError) {
                     return (
-                      <div className="w-full h-full bg-gradient-to-br from-blue-950 via-slate-900 to-pink-950 flex flex-col items-center justify-center p-6 text-center gap-3">
-                        <AlertCircle className="w-10 h-10 text-orange-400" />
+                      <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-950 flex flex-col items-center justify-center p-6 text-center gap-3">
+                        <AlertCircle className="w-10 h-10 text-blue-400" />
                         <p className="text-sm font-bold text-white">{activeReel.title}</p>
                         <p className="text-xs text-slate-300">
                           This video stream could not be loaded directly in-browser.
@@ -715,7 +715,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           style={{ left: heartBurst.x - 42, top: heartBurst.y - 42 }}
                           className="animate-heart-burst absolute pointer-events-none z-20"
                         >
-                          <Heart className="w-20 h-20 text-pink-500 fill-pink-500 drop-shadow-[0_6px_22px_rgba(236,72,153,0.65)]" />
+                          <Heart className="w-20 h-20 text-blue-500 fill-blue-500 drop-shadow-[0_6px_22px_rgba(37,99,235,0.65)]" />
                         </div>
                       )}
 
@@ -774,7 +774,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <div
                       className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
                         likedReelIds.has(activeReel.id)
-                          ? 'bg-pink-500/30 border-pink-400 text-pink-400'
+                          ? 'bg-blue-600/40 border-blue-400 text-blue-300'
                           : 'bg-black/45 border-white/15 text-white hover:bg-black/65'
                       }`}
                     >
@@ -819,7 +819,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <div
                       className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
                         isSaved
-                          ? 'bg-orange-500/80 border-orange-300 text-white'
+                          ? 'bg-blue-700/85 border-blue-400 text-white'
                           : 'bg-black/45 border-white/15 text-white hover:bg-black/65'
                       }`}
                     >
@@ -859,7 +859,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenReport(activeReel.id, activeReel.title, 'reel')}
-                      className="w-9 h-9 rounded-full bg-black/45 hover:bg-orange-600 border border-white/15 backdrop-blur-md flex items-center justify-center text-zinc-200 hover:text-white transition"
+                      className="w-9 h-9 rounded-full bg-black/45 hover:bg-rose-600 border border-white/15 backdrop-blur-md flex items-center justify-center text-zinc-200 hover:text-white transition"
                       title="Report reel"
                     >
                       <Flag className="w-3.5 h-3.5" />
@@ -872,8 +872,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       onClick={() => handleDeleteReel(activeReel.id)}
                       className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center transition ${
                         confirmDeleteId === activeReel.id
-                          ? 'bg-pink-600 border-pink-400 text-white'
-                          : 'bg-black/45 hover:bg-pink-600 border-white/15 text-zinc-200 hover:text-white'
+                          ? 'bg-rose-600 border-rose-400 text-white'
+                          : 'bg-black/45 hover:bg-rose-600 border-white/15 text-zinc-200 hover:text-white'
                       }`}
                       title={
                         confirmDeleteId === activeReel.id
@@ -885,11 +885,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     </button>
                   )}
 
-                  {/* Spinning Audio/Creator Disc */}
-                  <div className="p-0.5 rounded-full ig-ring shadow-md mt-0.5">
-                    <div className="w-8 h-8 rounded-full bg-slate-950 flex items-center justify-center text-white animate-vinyl-spin">
-                      <Disc3 className="w-4 h-4 text-sky-300" />
-                    </div>
+                  {/* Minimal Audio Source Badge */}
+                  <div className="w-8 h-8 rounded-full bg-zinc-950/80 border border-white/25 flex items-center justify-center text-white shadow-sm mt-0.5">
+                    <Disc3 className="w-4 h-4 text-blue-300" />
                   </div>
                 </div>
 
@@ -897,7 +895,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 <div className="absolute inset-x-0 bottom-0 p-4 pr-16 bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none z-10">
                   <div className="space-y-2 pointer-events-auto">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-[2px] rounded-full ig-ring shrink-0">
+                      <div className="p-[1px] rounded-full border border-white/40 shrink-0">
                         <div className="p-[1px] bg-black rounded-full">
                           <UserAvatar
                             src={activeReel.authorAvatar}
@@ -956,7 +954,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
                     {/* Audio / Source Ticker Line */}
                     <div className="flex items-center gap-1.5 text-[11px] text-zinc-200/90 pt-0.5">
-                      <Disc3 className="w-3.5 h-3.5 text-orange-300 shrink-0" />
+                      <Disc3 className="w-3.5 h-3.5 text-blue-300 shrink-0" />
                       <span className="truncate">
                         Original audio · {activeReel.authorName}
                       </span>
@@ -968,7 +966,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 {videoProgress > 0 && (
                   <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20 z-30">
                     <div
-                      className="h-full bg-gradient-to-r from-blue-500 via-pink-500 to-orange-500 transition-[width] duration-150"
+                      className="h-full bg-blue-600 transition-[width] duration-150"
                       style={{ width: `${videoProgress}%` }}
                     />
                   </div>
@@ -1059,7 +1057,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => deleteReelComment(activeReel.id, cmt.id)}
-                                    className="text-slate-400 hover:text-pink-600"
+                                    className="text-slate-400 hover:text-rose-600"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1123,20 +1121,20 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       }`}
                     >
                       <div className="space-y-1">
-                        <p className="text-[11px] font-bold text-pink-600">{reel.category}</p>
-                        <p className="text-xs font-bold text-slate-900 line-clamp-1">
+                        <p className="text-[11px] font-bold text-blue-700">{reel.category}</p>
+                        <p className="text-xs font-bold text-zinc-950 line-clamp-1">
                           {reel.title}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
                           By {reel.authorName}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500 pt-1">
+                      <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500 pt-1 tabular-nums">
                         <span className="flex items-center gap-1">
-                          <Eye className="w-3 h-3 text-blue-600" /> {reel.viewsCount || 0}
+                          <Eye className="w-3 h-3 text-blue-700" /> {reel.viewsCount || 0}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Heart className="w-3 h-3 text-pink-500" /> {reel.likesCount || 0}
+                          <Heart className="w-3 h-3 text-blue-700" /> {reel.likesCount || 0}
                         </span>
                       </div>
                     </button>
@@ -1155,10 +1153,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
           onClick={() => setIsCreateOpen(false)}
         >
           <div
-            className="animate-modal-pop w-full max-w-lg rounded-3xl border border-slate-200 bg-white text-slate-900 overflow-hidden shadow-2xl"
+            className="animate-modal-pop w-full max-w-lg rounded-2xl border border-slate-200 bg-white text-slate-900 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-pink-500 to-blue-600" />
+            <div className="h-1.5 w-full bg-blue-700" />
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-base font-bold text-slate-950">
@@ -1298,7 +1296,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 <button
                   type="submit"
                   disabled={submittingReel || uploadingVideo}
-                  className="min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 via-pink-500 to-orange-500 text-white text-xs font-bold shadow-md transition disabled:opacity-50"
+                  className="min-h-[42px] px-5 py-2 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
                 >
                   {submittingReel ? 'Publishing...' : 'Publish Reel'}
                 </button>

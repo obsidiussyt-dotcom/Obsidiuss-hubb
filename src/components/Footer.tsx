@@ -47,8 +47,8 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
   ];
 
   return (
-    <footer className="w-full border-t border-slate-200/80 bg-white text-slate-600 mt-16 relative overflow-hidden">
-      <div className="h-[2px] w-full bg-gradient-to-r from-blue-600 via-pink-500 to-orange-500 opacity-75" />
+    <footer className="w-full border-t border-slate-200 bg-white text-slate-600 mt-16 relative">
+      <div className="h-[2px] w-full bg-zinc-950" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 lg:pb-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
           {/* Creator Brand Column */}
@@ -61,17 +61,14 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
               }}
               className="flex items-center gap-3 w-fit group"
             >
-              <BrandLogo
-                size={38}
-                className="group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-200"
-              />
-              <span className="font-display text-xl font-black tracking-tight text-slate-950 group-hover:text-blue-600 transition">
+              <BrandLogo size={36} />
+              <span className="text-xl font-extrabold tracking-tight text-zinc-950 group-hover:text-blue-700 transition">
                 OBSIDIUSS
               </span>
             </a>
             <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-              Owned &amp; built by <strong className="text-slate-900">Bhaskar Yadav</strong> (Obsidiuss).
-              Software releases, engineering projects, live chat, and community reels.
+              Owned &amp; built by <strong className="text-zinc-950">Obsidiuss</strong>. Software
+              releases, engineering projects, live chat, and community reels.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2">
               <PWAInstallButton />
@@ -80,7 +77,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
 
           {/* Platform Navigation */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-950">
               Navigation
             </h4>
             <ul className="space-y-2 text-xs">
@@ -92,7 +89,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                       e.preventDefault();
                       navigate(item.tab);
                     }}
-                    className="text-slate-600 hover:text-blue-600 transition"
+                    className="text-slate-600 hover:text-blue-700 transition"
                   >
                     {item.label}
                   </a>
@@ -103,7 +100,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
 
           {/* Resources Direct Category Deep-Links */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-950">
               Categories
             </h4>
             <ul className="space-y-2 text-xs">
@@ -115,7 +112,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                       e.preventDefault();
                       navigate('resources', { category: item.category });
                     }}
-                    className="text-slate-600 hover:text-blue-600 transition"
+                    className="text-slate-600 hover:text-blue-700 transition"
                   >
                     {item.label}
                   </a>
@@ -126,60 +123,61 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
 
           {/* Official Social Links */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-              Official Channels
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-950">
+              Channels
             </h4>
-            <p className="text-xs text-slate-500">
-              Connect with Bhaskar Yadav (Obsidiuss) on social platforms.
-            </p>
-            <div className="flex flex-col gap-2 pt-1">
-              <a
-                href="https://discord.com/invite/aAgf7bnCNd"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100/80 border border-blue-200 text-blue-700 text-xs font-semibold transition"
-              >
-                <MessageSquare className="w-4 h-4 shrink-0" />
-                <span>Discord Community</span>
-                <ExternalLink className="w-3 h-3 ml-auto opacity-70" />
-              </a>
-
-              <a
-                href="https://youtube.com/@obsidiuss?feature=shared"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100/80 border border-orange-200 text-orange-700 text-xs font-semibold transition"
-              >
-                <Youtube className="w-4 h-4 shrink-0" />
-                <span>YouTube Channel</span>
-                <ExternalLink className="w-3 h-3 ml-auto opacity-70" />
-              </a>
-
-              <a
-                href="https://www.instagram.com/obsidiuss.yt?mdxt=MWJ1aXcyNWFpeXQ2bA=="
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100/80 border border-pink-200 text-pink-700 text-xs font-semibold transition"
-              >
-                <Instagram className="w-4 h-4 shrink-0" />
-                <span>Instagram Profile</span>
-                <ExternalLink className="w-3 h-3 ml-auto opacity-70" />
-              </a>
-            </div>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a
+                  href="https://discord.com/invite/aAgf7bnCNd"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                  <span>Discord</span>
+                  <ExternalLink className="w-3 h-3 opacity-60" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://youtube.com/@obsidiuss?feature=shared"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition"
+                >
+                  <Youtube className="w-3.5 h-3.5 text-zinc-900 shrink-0" />
+                  <span>YouTube</span>
+                  <ExternalLink className="w-3 h-3 opacity-60" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.instagram.com/obsidiuss.yt?mdxt=MWJ1aXcyNWFpeXQ2bA=="
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition"
+                >
+                  <Instagram className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                  <span>Instagram</span>
+                  <ExternalLink className="w-3 h-3 opacity-60" />
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="border-t border-slate-200/80 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2 text-center sm:text-left">
-            <span className="font-bold text-slate-900">OBSIDIUSS HUB</span>
+            <span className="font-bold text-zinc-950">OBSIDIUSS HUB</span>
             <span>·</span>
-            <span>Owner: Bhaskar Yadav (Obsidiuss)</span>
+            <span>Creator: Obsidiuss</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5">
             {onOpenRules && (
-              <button onClick={onOpenRules} className="hover:text-blue-600 transition text-slate-600">
+              <button onClick={onOpenRules} className="hover:text-blue-700 transition text-slate-600">
                 Rules
               </button>
             )}
@@ -189,7 +187,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                 e.preventDefault();
                 navigate('dashboard');
               }}
-              className="hover:text-blue-600 transition"
+              className="hover:text-blue-700 transition"
             >
               Profile
             </a>
@@ -199,9 +197,9 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                 e.preventDefault();
                 navigate('about');
               }}
-              className="hover:text-blue-600 transition"
+              className="hover:text-blue-700 transition"
             >
-              Owner
+              About
             </a>
             <a
               href="/contact"
@@ -209,11 +207,11 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                 e.preventDefault();
                 navigate('contact');
               }}
-              className="hover:text-blue-600 transition"
+              className="hover:text-blue-700 transition"
             >
               Contact
             </a>
-            <span>© {new Date().getFullYear()} Bhaskar Yadav</span>
+            <span>© {new Date().getFullYear()} Obsidiuss</span>
           </div>
         </div>
       </div>

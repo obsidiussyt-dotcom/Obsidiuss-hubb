@@ -611,7 +611,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 'chat'
                               )
                             }
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 transition"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                             title="Report message"
                           >
                             <Flag className="w-3.5 h-3.5" />
@@ -677,7 +677,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     <div
                       className={`group relative max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-xs ${
                         isMine
-                          ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white rounded-br-sm'
+                          ? 'bg-blue-700 text-white rounded-br-sm'
                           : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
                       }`}
                     >
@@ -758,7 +758,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   <button
                     type="submit"
                     disabled={sending || !composerText.trim()}
-                    className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition disabled:opacity-40 shrink-0 active:scale-98"
+                    className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-40 shrink-0 active:scale-98"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>

@@ -22,7 +22,7 @@ import {
   XCircle,
   RefreshCw,
   Film,
-  Sparkles,
+  Database,
   MessageSquare,
   Hash,
   Search,
@@ -254,7 +254,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   if (!isAuthorized) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-5">
-        <div className="w-16 h-16 rounded-3xl bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center mx-auto shadow-sm">
+        <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center mx-auto shadow-sm">
           <Lock className="w-8 h-8" />
         </div>
         <h2 className="font-display text-2xl font-extrabold text-slate-950">Restricted Area</h2>
@@ -668,7 +668,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           requirements: 'Java 17+ or Java 21, Minecraft 1.20.x or 1.21.x',
           tags: ['PVP', 'FPS Booster', 'Client', 'Fabric'],
           authorId: profile?.uid || user.uid,
-          authorName: 'Bhaskar Yadav (Obsidiuss)',
+          authorName: 'Obsidiuss',
         });
         await addResource({
           title: 'CraftForge Android Launcher v1.8',
@@ -683,7 +683,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           requirements: 'Android 10.0+ (ARM64)',
           tags: ['Android', 'Launcher', 'APK', 'Fabric'],
           authorId: profile?.uid || user.uid,
-          authorName: 'Bhaskar Yadav (Obsidiuss)',
+          authorName: 'Obsidiuss',
         });
       }
 
@@ -691,7 +691,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         await addProject({
           title: 'Obsidian Core Modloader',
           tagline: 'Lightweight cross-platform JVM architecture for high-tickrate game engines.',
-          description: 'Open-source modular core engineered by Obsidiuss (Bhaskar Yadav) for high-performance client modding, zero-overhead mixins, and low-latency rendering.',
+          description: 'Open-source modular core engineered by Obsidiuss for high-performance client modding, zero-overhead mixins, and low-latency rendering.',
           category: 'Minecraft Client',
           status: 'Active',
           bannerUrl: '',
@@ -706,12 +706,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       if (announcements.length === 0) {
         await addAnnouncement({
           title: 'Welcome to OBSIDIUSS HUB – Official Creator & Modding Platform',
-          excerpt: 'Welcome to the official hub owned by Bhaskar Yadav (Obsidiuss). Explore verified software, creator reels, live chat rooms, and private DMs.',
-          content: 'Welcome to OBSIDIUSS HUB!\n\nThis platform serves as our central portal for all verified software releases, Minecraft clients, Android APKs, developer tools, and community discussions.\n\nKey Platform Features:\n• Verified Downloads & User Reviews\n• Instagram-Style Vertical Reels with sound & comments\n• Real-Time Live Chat Lounge\n• Direct 1-on-1 Messages (DMs)\n• Technical Forum & Devlogs\n\nStay connected on YouTube (@obsidiuss) and join our official Discord!',
+          excerpt: 'Welcome to the official hub owned by Obsidiuss. Explore verified software, creator reels, live chat rooms, and private DMs.',
+          content: 'Welcome to OBSIDIUSS HUB!\n\nThis platform serves as our central portal for all verified software releases, Minecraft clients, Android APKs, developer tools, and community discussions.\n\nKey Platform Features:\n• Verified Downloads & User Reviews\n• Short Vertical Reels with sound & comments\n• Real-Time Live Chat Lounge\n• Direct 1-on-1 Messages (DMs)\n• Technical Forum & Devlogs\n\nStay connected on YouTube (@obsidiuss) and join our official Discord!',
           category: 'Release',
           pinned: true,
           authorId: profile?.uid || user.uid,
-          authorName: 'Bhaskar Yadav (Obsidiuss)',
+          authorName: 'Obsidiuss',
         });
       }
 
@@ -965,9 +965,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               type="button"
               onClick={handleSeedStarterData}
               disabled={seeding}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0 disabled:opacity-50"
             >
-              <Sparkles className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
+              <Database className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
               <span>{seeding ? 'Seeding...' : 'Seed Starter Content'}</span>
             </button>
           )}
@@ -1124,7 +1124,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingResource && (
             <form
               onSubmit={handleSaveResource}
-              className="p-6 rounded-3xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingResourceId ? 'Edit Resource' : 'Publish New Resource'}
@@ -1503,7 +1503,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           )}
 
-          <div className="rounded-3xl glass-panel overflow-hidden">
+          <div className="rounded-2xl glass-panel overflow-hidden">
             {filteredAdminResources.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 {resources.length === 0
@@ -1583,8 +1583,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               onClick={() => updateResource(r.id, { featured: !r.featured })}
                               className={`p-1.5 rounded-lg transition ${
                                 r.featured
-                                  ? 'bg-orange-50 text-orange-600 border border-orange-200'
-                                  : 'bg-slate-100 text-slate-400 hover:text-orange-500'
+                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                  : 'bg-slate-100 text-slate-400 hover:text-blue-700'
                               }`}
                               title={r.featured ? 'Remove from featured' : 'Feature on homepage'}
                             >
@@ -1640,7 +1640,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingProject && (
             <form
               onSubmit={handleSaveProject}
-              className="p-6 rounded-3xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingProjectId ? 'Edit Project' : 'Publish New Project'}
@@ -1852,7 +1852,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-3">
             {projects.length === 0 ? (
-              <div className="p-10 text-center rounded-3xl glass-panel text-xs text-slate-500">
+              <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
                 No projects published yet.
               </div>
             ) : (
@@ -1875,7 +1875,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <button
                       onClick={() => updateProject(p.id, { featured: !p.featured })}
                       className={`p-1.5 rounded-lg ${
-                        p.featured ? 'bg-orange-50 text-orange-600' : 'bg-slate-100 text-slate-400'
+                        p.featured ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                       }`}
                       title="Toggle featured"
                     >
@@ -2260,7 +2260,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingAnnouncement && (
             <form
               onSubmit={handleSaveAnnouncement}
-              className="p-6 rounded-3xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingAnnouncementId ? 'Edit Announcement' : 'Publish Announcement'}
@@ -2351,7 +2351,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-3">
             {announcements.length === 0 ? (
-              <div className="p-10 text-center rounded-3xl glass-panel text-xs text-slate-500">
+              <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
                 No announcements published yet.
               </div>
             ) : (
@@ -2363,7 +2363,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       {ann.pinned && (
-                        <span className="text-[10px] font-bold bg-orange-50 text-orange-700 px-2 py-0.5 rounded">
+                        <span className="text-[10px] font-bold bg-blue-50 text-blue-800 px-2 py-0.5 rounded">
                           Pinned
                         </span>
                       )}
@@ -2375,7 +2375,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <button
                       onClick={() => updateAnnouncement(ann.id, { pinned: !ann.pinned })}
                       className={`p-1.5 rounded-lg ${
-                        ann.pinned ? 'bg-orange-50 text-orange-600' : 'bg-slate-100 text-slate-400'
+                        ann.pinned ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                       }`}
                       title="Toggle pin"
                     >
@@ -2407,7 +2407,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <form
             onSubmit={handleAddCategory}
-            className="p-5 rounded-3xl glass-panel grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+            className="p-5 rounded-2xl glass-panel grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Category Name *</label>
@@ -2555,7 +2555,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
             if (filteredReviews.length === 0) {
               return (
-                <div className="p-10 text-center rounded-3xl glass-panel text-xs text-slate-500">
+                <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
                   {allReviews.length === 0
                     ? 'No community resource reviews have been submitted yet.'
                     : 'No reviews match your current search or star filter.'}
@@ -2581,10 +2581,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-slate-950">{rev.userName}</span>
                           <span className="text-slate-300">·</span>
-                          <span className="text-xs font-semibold text-blue-600">
+                          <span className="text-xs font-semibold text-blue-700">
                             {rev.resourceTitle}
                           </span>
-                          <div className="flex items-center gap-0.5 text-orange-500">
+                          <div className="flex items-center gap-0.5 text-blue-700">
                             {[1, 2, 3, 4, 5].map((s) => (
                               <Star
                                 key={s}
@@ -2673,9 +2673,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                             rep.status === 'pending'
-                              ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                              ? 'bg-blue-50 text-blue-800 border border-blue-200'
                               : rep.status === 'resolved'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              ? 'bg-zinc-950 text-white border border-zinc-950'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -2731,7 +2731,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       )}
                       <button
                         onClick={() => updateReportStatus(rep.id, 'resolved')}
-                        className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
                         title="Mark resolved"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2775,7 +2775,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           {disc.category}
                         </span>
                         {disc.pinned && (
-                          <span className="text-[10px] font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                             Pinned
                           </span>
                         )}
@@ -2806,7 +2806,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <button
                         onClick={() => updateDiscussion(disc.id, { pinned: !disc.pinned })}
                         className={`p-1.5 rounded-lg ${
-                          disc.pinned ? 'bg-orange-50 text-orange-600' : 'bg-slate-100 text-slate-400'
+                          disc.pinned ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                         }`}
                         title="Pin/Unpin"
                       >
@@ -2861,7 +2861,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-3">
             <h2 className="font-display text-lg font-bold text-slate-950 flex items-center gap-2">
-              <Film className="w-4 h-4 text-pink-600" />
+              <Film className="w-4 h-4 text-blue-700" />
               <span>Published Reels ({reels.length})</span>
             </h2>
             {reels.length === 0 ? (
@@ -2877,7 +2877,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase text-pink-700 bg-pink-50 px-2 py-0.5 rounded">
+                        <span className="text-[10px] font-bold uppercase text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                           {reel.category}
                         </span>
                         <span className="text-xs font-bold text-slate-950 truncate">{reel.title}</span>
@@ -2923,7 +2923,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           </div>
           {feedbackList.filter((fb) => feedbackStatusFilter === 'all' || fb.status === feedbackStatusFilter).length === 0 ? (
-            <div className="p-10 text-center rounded-3xl glass-panel text-xs text-slate-500">
+            <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
               No messages match this status filter.
             </div>
           ) : (
@@ -2939,9 +2939,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                         fb.status === 'new'
-                          ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                          ? 'bg-blue-50 text-blue-800 border border-blue-200'
                           : fb.status === 'resolved'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-zinc-950 text-white border border-zinc-950'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -2980,7 +2980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       </button>
                       <button
                         onClick={() => updateFeedbackStatus(fb.id!, 'resolved')}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700"
+                        className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-semibold text-blue-700"
                       >
                         Resolve
                       </button>
@@ -3043,7 +3043,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ))}
           </div>
 
-          <div className="rounded-3xl glass-panel overflow-hidden">
+          <div className="rounded-2xl glass-panel overflow-hidden">
             {filteredUsers.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">No users found.</div>
             ) : (
@@ -3114,34 +3114,34 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* TAB 8: REAL ANALYTICS */}
       {activeAdminTab === 'analytics' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-5 rounded-3xl glass-panel">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 tabular-nums">
+            <div className="p-5 rounded-2xl glass-panel">
               <span className="text-xs text-slate-500 font-bold uppercase">Total Visits</span>
-              <div className="font-display text-3xl font-black text-emerald-600 font-mono mt-2">
+              <div className="font-display text-3xl font-black text-zinc-950 font-mono mt-2">
                 {siteVisits.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-3xl glass-panel">
+            <div className="p-5 rounded-2xl glass-panel">
               <span className="text-xs text-slate-500 font-bold uppercase">Total Downloads</span>
-              <div className="font-display text-3xl font-black text-blue-600 font-mono mt-2">
+              <div className="font-display text-3xl font-black text-blue-700 font-mono mt-2">
                 {totalDownloads.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-3xl glass-panel">
+            <div className="p-5 rounded-2xl glass-panel">
               <span className="text-xs text-slate-500 font-bold uppercase">Registered Users</span>
-              <div className="font-display text-3xl font-black text-pink-600 font-mono mt-2">
+              <div className="font-display text-3xl font-black text-zinc-950 font-mono mt-2">
                 {usersList.length.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-3xl glass-panel">
+            <div className="p-5 rounded-2xl glass-panel">
               <span className="text-xs text-slate-500 font-bold uppercase">Forum Threads</span>
-              <div className="font-display text-3xl font-black text-orange-500 font-mono mt-2">
+              <div className="font-display text-3xl font-black text-blue-700 font-mono mt-2">
                 {discussions.length.toLocaleString()}
               </div>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl glass-panel space-y-4">
+          <div className="p-6 rounded-2xl glass-panel space-y-4">
             <h3 className="font-display text-sm font-bold text-slate-950">Top Downloaded Resources</h3>
             {topResources.length === 0 ? (
               <p className="text-xs text-slate-500">No resources published yet.</p>
@@ -3153,13 +3153,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <div key={r.id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-950">{r.title}</span>
-                        <span className="font-mono font-semibold text-blue-600 tabular-nums">
+                        <span className="font-mono font-semibold text-blue-700 tabular-nums">
                           {(r.downloadsCount || 0).toLocaleString()} downloads
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-blue-600"
+                          className="h-full rounded-full bg-blue-700"
                           style={{ width: `${Math.max(4, pct)}%` }}
                         />
                       </div>
@@ -3172,7 +3172,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           {/* Category Breakdown & Top Starred Projects */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="p-6 rounded-3xl glass-panel space-y-4">
+            <div className="p-6 rounded-2xl glass-panel space-y-4">
               <h3 className="font-display text-sm font-bold text-slate-950">
                 Downloads by Category
               </h3>
@@ -3197,7 +3197,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       >
                         <span className="font-bold uppercase text-slate-800">{cat}</span>
                         <span className="font-mono text-slate-600 tabular-nums">
-                          {stat.count} builds · <strong className="text-blue-600">{stat.downloads.toLocaleString()}</strong> dl
+                          {stat.count} builds · <strong className="text-blue-700">{stat.downloads.toLocaleString()}</strong> dl
                         </span>
                       </div>
                     ))}
@@ -3205,7 +3205,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               )}
             </div>
 
-            <div className="p-6 rounded-3xl glass-panel space-y-4">
+            <div className="p-6 rounded-2xl glass-panel space-y-4">
               <h3 className="font-display text-sm font-bold text-slate-950">
                 Top Starred Projects
               </h3>
@@ -3225,7 +3225,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <p className="font-bold text-slate-900 truncate">{p.title}</p>
                           <p className="text-[11px] text-slate-500">{p.category} · {p.status}</p>
                         </div>
-                        <span className="inline-flex items-center gap-1 font-mono font-bold text-orange-600 tabular-nums shrink-0">
+                        <span className="inline-flex items-center gap-1 font-mono font-bold text-blue-700 tabular-nums shrink-0">
                           <Star className="w-3.5 h-3.5 fill-current" />
                           {p.stars || 0}
                         </span>

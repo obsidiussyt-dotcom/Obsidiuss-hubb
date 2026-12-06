@@ -51,15 +51,15 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
       {/* Header */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-orange-600">
-          <Bell className="w-4 h-4 text-orange-500" />
+        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-blue-700">
+          <Bell className="w-4 h-4 text-blue-700" />
           <span>Devlogs &amp; Architecture Notes · Obsidiuss</span>
         </div>
-        <h1 className="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
+        <h1 className="font-display text-3xl sm:text-5xl font-black text-zinc-950 tracking-tight">
           Devlogs &amp; Platform Updates
         </h1>
         <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-          Stay up to date with new client releases, engine patch notes, and official announcements from Bhaskar Yadav (Obsidiuss).
+          Stay up to date with new client releases, engine patch notes, and official announcements from Obsidiuss.
         </p>
       </div>
 
@@ -88,8 +88,8 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate
             return (
               <div
                 key={ann.id}
-                className={`rounded-3xl glass-panel transition duration-300 overflow-hidden ${
-                  ann.pinned ? 'border-orange-300 bg-orange-50/40' : ''
+                className={`rounded-2xl glass-panel transition duration-300 overflow-hidden ${
+                  ann.pinned ? 'border-blue-300 bg-blue-50/40' : ''
                 }`}
               >
                 <div
@@ -99,8 +99,8 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
                       {ann.pinned && (
-                        <span className="flex items-center gap-1 font-bold text-orange-600">
-                          <Pin className="w-3 h-3 text-orange-500" /> Pinned
+                        <span className="flex items-center gap-1 font-bold text-blue-700">
+                          <Pin className="w-3 h-3 text-blue-700" /> Pinned
                         </span>
                       )}
                       {ann.pinned && <span className="text-slate-300">·</span>}

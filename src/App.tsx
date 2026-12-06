@@ -164,7 +164,7 @@ function readUrlParams() {
 
 function MainApp() {
   const { resources, startOrGetDMThread } = useData();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, pendingEmailLinkPrompt } = useAuth();
   const initialParams = readUrlParams();
 
   const [currentTab, setCurrentTabState] = useState<string>(() =>
@@ -304,6 +304,13 @@ function MainApp() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Automatically open sign-in modal if an Email OTP link lands outside /signin
+  useEffect(() => {
+    if (pendingEmailLinkPrompt && currentTab !== 'signin') {
+      setIsAuthOpen(true);
+    }
+  }, [pendingEmailLinkPrompt, currentTab]);
+
   // Global keyboard shortcut for Quick Search (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -392,10 +399,10 @@ function MainApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8faff] text-slate-900 flex flex-col selection:bg-blue-500/20 selection:text-blue-900">
+    <div className="min-h-screen bg-white text-zinc-950 flex flex-col selection:bg-blue-700/15 selection:text-blue-900">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-blue-600 focus:text-white focus:text-xs focus:font-bold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-bold"
       >
         Skip to main content
       </a>
@@ -534,7 +541,7 @@ function MainApp() {
       {showScrollTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 p-3 rounded-2xl bg-white/95 hover:bg-blue-600 text-slate-700 hover:text-white border border-slate-200 hover:border-blue-600 shadow-lg backdrop-blur-md transition active:scale-95"
+          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 p-3 rounded-xl bg-white hover:bg-zinc-950 text-zinc-800 hover:text-white border border-slate-200 hover:border-zinc-950 shadow-md transition active:scale-95"
           aria-label="Scroll to top"
           title="Back to top"
         >

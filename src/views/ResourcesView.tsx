@@ -133,7 +133,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
         </h1>
         <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
           Browse and download verified client engines, Minecraft mods, Android APKs, PC software,
-          and developer source code packages engineered by Bhaskar Yadav (Obsidiuss).
+          and developer source code packages engineered by Obsidiuss.
         </p>
       </div>
 
@@ -148,8 +148,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 onClick={() => handleCategoryChange(cat.id)}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                   active
-                    ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-md shadow-blue-600/20'
-                    : 'bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-950 border border-slate-200'
+                    ? 'bg-zinc-950 text-white shadow-sm'
+                    : 'bg-white hover:bg-slate-50 text-slate-600 hover:text-zinc-950 border border-slate-200'
                 }`}
               >
                 <span>{cat.label}</span>
@@ -286,11 +286,11 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-blue-600 via-sky-500 to-pink-500 flex items-center justify-center">
+                      <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-800 flex items-center justify-center">
                         <Download className="w-10 h-10 text-white/60" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/60 via-transparent to-transparent" />
                     <div className="absolute top-3 left-3 flex items-center gap-2">
                       <div className="px-2.5 py-1 rounded-xl bg-white/95 backdrop-blur-md text-[10px] font-mono text-blue-700 border border-slate-200 font-bold shadow-sm">
                         {res.category} · {res.version}
@@ -299,10 +299,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
 
                     <button
                       onClick={(e) => handleBookmarkToggle(e, res.id)}
-                      className="absolute top-3 right-3 p-2 rounded-full bg-white/90 hover:bg-white backdrop-blur-md text-slate-600 hover:text-pink-600 shadow-sm transition"
+                      className="absolute top-3 right-3 p-2 rounded-full bg-white/90 hover:bg-white backdrop-blur-md text-slate-600 hover:text-blue-700 shadow-sm transition"
                       title={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
                     >
-                      <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current text-pink-600' : ''}`} />
+                      <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current text-blue-700' : ''}`} />
                     </button>
                   </div>
 
@@ -332,13 +332,13 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       </div>
                     )}
 
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 tabular-nums">
                       <span className="font-mono">{res.fileSize}</span>
-                      <span className="flex items-center gap-1 text-orange-500 font-mono font-semibold">
-                        <Star className="w-3.5 h-3.5 fill-current" />{' '}
+                      <span className="flex items-center gap-1 text-zinc-900 font-mono font-semibold">
+                        <Star className="w-3.5 h-3.5 fill-current text-blue-700" />{' '}
                         {res.ratingCount && res.ratingCount > 0 ? res.rating.toFixed(1) : 'New'}
                       </span>
-                      <span className="font-mono font-semibold text-blue-600">
+                      <span className="font-mono font-semibold text-blue-700">
                         {(res.downloadsCount || 0).toLocaleString()} dl
                       </span>
                     </div>
@@ -348,9 +348,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 <div className="px-5 pb-5">
                   <button
                     onClick={() => onSelectResource(res)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-50 hover:bg-gradient-to-r hover:from-blue-600 hover:to-sky-500 text-slate-800 hover:text-white border border-slate-200 hover:border-transparent text-xs font-bold transition shadow-sm"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold transition shadow-sm"
                   >
-                    <Download className="w-3.5 h-3.5 text-blue-600 group-hover:text-current" />
+                    <Download className="w-3.5 h-3.5" />
                     <span>Download Resource</span>
                   </button>
                 </div>
@@ -449,7 +449,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             }}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
           >
-            <Users className="w-3.5 h-3.5 text-pink-500" />
+            <Users className="w-3.5 h-3.5 text-blue-700" />
             <span>Setup Support Forum</span>
           </a>
           <a

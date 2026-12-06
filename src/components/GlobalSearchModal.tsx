@@ -103,27 +103,27 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/45 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-zinc-950/50 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl bg-white text-slate-800 overflow-hidden animate-modal-pop"
+        className="relative w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl bg-white text-slate-800 overflow-hidden animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-4 border-b border-slate-200 flex items-center gap-3">
-          <Search className="w-5 h-5 text-blue-600 shrink-0" />
+          <Search className="w-5 h-5 text-blue-700 shrink-0" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search resources, reels, projects, announcements, or forum..."
             autoFocus
-            className="w-full bg-transparent text-slate-950 placeholder-slate-400 text-sm focus:outline-none"
+            className="w-full bg-transparent text-zinc-950 placeholder-slate-400 text-sm focus:outline-none"
           />
           {searchTerm && (
             <button
               onClick={() => setSearchTerm('')}
-              className="p-1 text-slate-400 hover:text-slate-900"
+              className="p-1 text-slate-400 hover:text-zinc-950"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" />
@@ -137,20 +137,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <div className="max-h-[60vh] overflow-y-auto p-4 space-y-6">
           {!searchTerm.trim() ? (
             <div className="py-8 text-center text-slate-500 text-xs">
-              <p className="font-semibold text-slate-700">Search across OBSIDIUSS HUB</p>
+              <p className="font-semibold text-zinc-800">Search across OBSIDIUSS HUB</p>
               <p className="mt-1">Enter keywords to search resources, reels, projects, updates, and forum posts.</p>
             </div>
           ) : totalResults === 0 ? (
             <div className="py-8 text-center text-slate-500 text-xs">
-              <p className="font-semibold text-slate-700">No results found for "{searchTerm}"</p>
+              <p className="font-semibold text-zinc-800">No results found for "{searchTerm}"</p>
               <p className="mt-1 text-slate-400">Try checking spelling or use broader keywords.</p>
             </div>
           ) : (
             <>
               {searchResults.resources.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-2 flex items-center gap-1.5">
-                    <Download className="w-3.5 h-3.5" /> Downloads & Resources
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-2 flex items-center gap-1.5">
+                    <Download className="w-3.5 h-3.5" /> Downloads &amp; Resources
                   </h4>
                   <div className="space-y-1.5">
                     {searchResults.resources.map((res) => (
@@ -160,22 +160,22 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onSelectResource(res);
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 transition text-left group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 transition text-left group"
                       >
                         <div className="flex items-center gap-3">
                           {res.thumbnailUrl ? (
                             <img
                               src={res.thumbnailUrl}
                               alt=""
-                              className="w-9 h-9 rounded-lg object-cover"
+                              className="w-9 h-9 rounded-md object-cover"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                              <Download className="w-4 h-4 text-blue-600" />
+                            <div className="w-9 h-9 rounded-md bg-zinc-950 flex items-center justify-center shrink-0">
+                              <Download className="w-4 h-4 text-white" />
                             </div>
                           )}
                           <div>
-                            <p className="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition">
+                            <p className="text-xs font-bold text-zinc-950 group-hover:text-blue-700 transition">
                               {res.title}
                             </p>
                             <p className="text-[11px] text-slate-500">
@@ -183,7 +183,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                             </p>
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 transition" />
                       </button>
                     ))}
                   </div>
@@ -192,8 +192,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
               {searchResults.reels.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-pink-600 mb-2 flex items-center gap-1.5">
-                    <Film className="w-3.5 h-3.5" /> Reels
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-zinc-950 mb-2 flex items-center gap-1.5">
+                    <Film className="w-3.5 h-3.5 text-blue-700" /> Reels
                   </h4>
                   <div className="space-y-1.5">
                     {searchResults.reels.map((reel) => (
@@ -203,17 +203,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateTab('reels', { reelId: reel.id });
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-pink-50/70 border border-slate-200/80 hover:border-pink-200 transition text-left group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 transition text-left group"
                       >
                         <div>
-                          <p className="text-xs font-bold text-slate-900 group-hover:text-pink-600 transition">
+                          <p className="text-xs font-bold text-zinc-950 group-hover:text-blue-700 transition">
                             {reel.title}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {reel.category} · By {reel.authorName}
                           </p>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-pink-600 transition" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 transition" />
                       </button>
                     ))}
                   </div>
@@ -222,7 +222,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
               {searchResults.projects.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-sky-600 mb-2 flex items-center gap-1.5">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-2 flex items-center gap-1.5">
                     <FolderGit2 className="w-3.5 h-3.5" /> Projects
                   </h4>
                   <div className="space-y-1.5">
@@ -233,17 +233,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateTab('projects');
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-sky-50/70 border border-slate-200/80 hover:border-sky-200 transition text-left group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 transition text-left group"
                       >
                         <div>
-                          <p className="text-xs font-bold text-slate-900 group-hover:text-sky-700 transition">
+                          <p className="text-xs font-bold text-zinc-950 group-hover:text-blue-700 transition">
                             {proj.title}
                           </p>
                           <p className="text-[11px] text-slate-500 truncate max-w-md">
                             {proj.tagline}
                           </p>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-sky-600 transition" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 transition" />
                       </button>
                     ))}
                   </div>
@@ -252,8 +252,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
               {searchResults.discussions.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-2 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5" /> Community Discussions
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-zinc-950 mb-2 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-blue-700" /> Community Discussions
                   </h4>
                   <div className="space-y-1.5">
                     {searchResults.discussions.map((disc) => (
@@ -263,17 +263,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateTab('community', { threadId: disc.id });
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 transition text-left group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 transition text-left group"
                       >
                         <div>
-                          <p className="text-xs font-bold text-slate-900 group-hover:text-blue-700 transition">
+                          <p className="text-xs font-bold text-zinc-950 group-hover:text-blue-700 transition">
                             {disc.title}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             By {disc.authorName} · {disc.repliesCount || 0} replies · {disc.likesCount || 0} likes
                           </p>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 transition" />
                       </button>
                     ))}
                   </div>
@@ -282,8 +282,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
               {searchResults.announcements.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-orange-600 mb-2 flex items-center gap-1.5">
-                    <Bell className="w-3.5 h-3.5" /> Devlogs & Updates
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-2 flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5" /> Devlogs &amp; Updates
                   </h4>
                   <div className="space-y-1.5">
                     {searchResults.announcements.map((ann) => (
@@ -293,17 +293,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateTab('announcements');
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-orange-50/70 border border-slate-200/80 hover:border-orange-200 transition text-left group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 transition text-left group"
                       >
                         <div>
-                          <p className="text-xs font-bold text-slate-900 group-hover:text-orange-600 transition">
+                          <p className="text-xs font-bold text-zinc-950 group-hover:text-blue-700 transition">
                             {ann.title}
                           </p>
                           <p className="text-[11px] text-slate-500 truncate max-w-md">
                             {ann.excerpt}
                           </p>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-orange-600 transition" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 transition" />
                       </button>
                     ))}
                   </div>

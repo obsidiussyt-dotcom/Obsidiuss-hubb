@@ -232,7 +232,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
             <div className="flex items-center gap-2 flex-wrap">
               {selectedDiscussion.pinned && (
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
                   <Pin className="w-3.5 h-3.5" /> Pinned
                 </span>
               )}
@@ -250,7 +250,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                         pinned: !selectedDiscussion.pinned,
                       })
                     }
-                    className="p-2 rounded-lg bg-slate-100 hover:bg-orange-50 text-slate-600 hover:text-orange-600 transition"
+                    className="p-2 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition"
                     title={selectedDiscussion.pinned ? 'Unpin thread' : 'Pin thread'}
                   >
                     <Pin className="w-3.5 h-3.5" />
@@ -382,11 +382,11 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 onClick={(e) => handleLikeDiscussion(selectedDiscussion.id, e)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition active:scale-95 ${
                   isLiked
-                    ? 'bg-pink-50 border-pink-300 text-pink-600'
-                    : 'bg-slate-50 hover:bg-pink-50 border-slate-200 text-slate-700 hover:text-pink-600'
+                    ? 'bg-blue-700 border-blue-700 text-white'
+                    : 'bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-700 hover:text-blue-700'
                 }`}
               >
-                <Heart className={`w-4 h-4 ${isLiked ? 'fill-current text-pink-500' : ''}`} />
+                <Heart className={`w-4 h-4 ${isLiked ? 'fill-current text-white' : ''}`} />
                 <span>{selectedDiscussion.likesCount || 0}</span>
               </button>
 
@@ -440,7 +440,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   <button
                     type="submit"
                     disabled={submittingComment || !newCommentText.trim()}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{submittingComment ? 'Sending...' : 'Post Reply'}</span>
@@ -543,7 +543,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                           onClick={() =>
                             onOpenReport(comment.id, comment.content.slice(0, 30), 'comment')
                           }
-                          className="p-1 text-slate-400 hover:text-pink-600"
+                          className="p-1 text-slate-400 hover:text-rose-600"
                           title="Report reply"
                         >
                           <Flag className="w-3.5 h-3.5" />
@@ -578,14 +578,14 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
             Exchange client setup tips, report bugs, discuss mod architecture, suggest new features,
-            and collaborate directly with Bhaskar Yadav (Obsidiuss) and the community.
+            and collaborate directly with Obsidiuss and the community.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={onOpenRules}
-            className="flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-950 font-semibold text-xs shadow-sm transition"
+            className="flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-zinc-950 font-semibold text-xs shadow-sm transition"
           >
             <span>Community Rules</span>
           </button>
@@ -595,7 +595,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               if (!profile) openAuth();
               else setIsCreateModalOpen(true);
             }}
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-sky-500 to-blue-600 hover:from-blue-700 hover:to-sky-600 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition shrink-0 active:scale-95"
+            className="flex items-center gap-2 px-5 py-3 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition shrink-0 active:scale-95"
           >
             <Plus className="w-4 h-4" />
             <span>New Discussion</span>
@@ -613,8 +613,8 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 onClick={() => setActiveCategory(cat)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                   active
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                    ? 'bg-blue-700 text-white shadow-sm'
+                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                 }`}
               >
                 {cat}
@@ -627,7 +627,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           href="https://discord.com/invite/aAgf7bnCNd"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition shrink-0"
+          className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition shrink-0"
         >
           <MessageSquare className="w-3.5 h-3.5" />
           <span>Join Discord Chat</span>
@@ -682,7 +682,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       {disc.pinned && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                        <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
                           <Pin className="w-3 h-3" /> Pinned
                         </span>
                       )}
@@ -716,11 +716,11 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     onClick={(e) => handleLikeDiscussion(disc.id, e)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                       isLiked
-                        ? 'bg-pink-50 text-pink-600 border border-pink-200'
-                        : 'bg-slate-100 hover:bg-pink-50 text-slate-600 hover:text-pink-600'
+                        ? 'bg-blue-700 text-white border border-blue-700'
+                        : 'bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700'
                     }`}
                   >
-                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current text-pink-500' : ''}`} />
+                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current text-white' : ''}`} />
                     <span className="font-mono">{disc.likesCount || 0}</span>
                   </button>
 

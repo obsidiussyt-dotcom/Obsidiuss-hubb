@@ -61,7 +61,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           Engineering Projects &amp; Systems
         </h1>
         <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
-          Explore published client builds, utilities, and open-source systems engineered by Bhaskar Yadav (Obsidiuss).
+          Explore published client builds, utilities, and open-source systems engineered by Obsidiuss.
         </p>
       </div>
 
@@ -75,7 +75,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           {isAdmin && (
             <button
               onClick={() => setCurrentTab('admin')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold transition"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Project in Admin</span>
@@ -127,11 +127,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-700"
                         />
                       ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-blue-600 via-sky-500 to-pink-500 flex items-center justify-center">
+                        <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-800 flex items-center justify-center">
                           <FolderGit2 className="w-12 h-12 text-white/60" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/65 via-transparent to-transparent" />
 
                       <div className="absolute top-4 left-4 flex items-center gap-2">
                         <div className="px-3 py-1 rounded-xl bg-white/95 backdrop-blur-md text-xs font-mono font-bold text-blue-700 border border-slate-200 shadow-sm">
@@ -141,24 +141,24 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
                       <button
                         onClick={() => handleStarClick(proj.id)}
-                        className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1 rounded-xl backdrop-blur-md text-xs font-mono font-bold border shadow-sm transition ${
+                        className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1 rounded-xl backdrop-blur-md text-xs font-mono font-bold border shadow-sm transition tabular-nums ${
                           isStarred
-                            ? 'bg-orange-500 text-white border-orange-500'
-                            : 'bg-white/95 text-orange-600 border-slate-200 hover:bg-orange-50'
+                            ? 'bg-blue-700 text-white border-blue-700'
+                            : 'bg-white/95 text-zinc-900 border-slate-200 hover:bg-blue-50'
                         }`}
                         title={isStarred ? 'Remove star' : 'Star this project'}
                       >
-                        <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
+                        <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : 'text-blue-700'}`} />
                         <span>{proj.stars || 0}</span>
                       </button>
                     </div>
 
                     <div className="p-6 sm:p-7 space-y-4">
                       <div>
-                        <h3 className="font-display text-xl font-black text-slate-950 group-hover:text-blue-600 transition">
+                        <h3 className="font-display text-xl font-black text-zinc-950 group-hover:text-blue-700 transition">
                           {proj.title}
                         </h3>
-                        <p className="text-xs font-semibold text-pink-600 mt-1">{proj.tagline}</p>
+                        <p className="text-xs font-semibold text-blue-700 mt-1">{proj.tagline}</p>
                       </div>
 
                       <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
@@ -210,7 +210,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                         href={proj.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition active:scale-95"
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95"
                       >
                         <Download className="w-4 h-4" />
                         <span>Get Build</span>
@@ -252,7 +252,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             }}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
           >
-            <Users className="w-3.5 h-3.5 text-pink-500" />
+            <Users className="w-3.5 h-3.5 text-blue-700" />
             <span>Discussions</span>
           </a>
           <a

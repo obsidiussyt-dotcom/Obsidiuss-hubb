@@ -147,8 +147,8 @@ export const OfflineBanner: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-white shadow-xl">
-      <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-zinc-950 border border-zinc-800 px-3.5 py-2 text-xs font-bold text-white shadow-xl">
+      <span className="h-2 w-2 rounded-full bg-blue-500" />
       <span>Offline — Showing cached app shell</span>
     </div>
   );

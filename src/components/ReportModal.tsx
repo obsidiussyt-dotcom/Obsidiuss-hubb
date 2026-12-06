@@ -96,20 +96,20 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md rounded-3xl border border-slate-200 shadow-2xl bg-white text-slate-800 overflow-hidden animate-modal-pop"
+        className="relative w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl bg-white text-slate-800 overflow-hidden animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-pink-50 text-pink-600 border border-pink-200">
+            <div className="p-2 rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
               <Flag className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-950">Report {targetTypeLabel}</h3>
+              <h3 className="text-sm font-bold text-zinc-950">Report {targetTypeLabel}</h3>
               <p className="text-xs text-slate-500 truncate max-w-[240px]">
                 Target: {targetTitle}
               </p>
@@ -117,7 +117,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-slate-900"
+            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-zinc-950"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -126,7 +126,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
         {!profile ? (
           <div className="p-6 space-y-4 text-center">
-            <ShieldAlert className="w-8 h-8 text-orange-500 mx-auto" />
+            <ShieldAlert className="w-8 h-8 text-blue-700 mx-auto" />
             <p className="text-xs text-slate-600 leading-relaxed">
               Sign in to submit verified moderation reports and help keep the community safe.
             </p>
@@ -134,7 +134,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-zinc-950"
               >
                 Cancel
               </button>
@@ -144,7 +144,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   onClose();
                   openAuth?.();
                 }}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                className="px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition"
               >
                 Sign In
               </button>
@@ -153,13 +153,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
                 Reason for Report
               </label>
               <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                className="w-full px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
               >
                 <option value="Broken download link">Broken or offline download link</option>
                 <option value="Malicious or corrupted file">Malicious or corrupted file</option>
@@ -171,7 +171,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
                 Additional Details (Optional)
               </label>
               <textarea
@@ -179,8 +179,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 onChange={(e) => setDetails(e.target.value)}
                 rows={3}
                 maxLength={1000}
-                placeholder="Provide extra context to help our administrators investigate..."
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 resize-none"
+                placeholder="Provide extra context to help administrators investigate..."
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 resize-none"
               />
             </div>
 
@@ -188,14 +188,14 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-zinc-950"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Send Report'}
               </button>

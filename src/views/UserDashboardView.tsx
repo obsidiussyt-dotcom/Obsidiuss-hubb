@@ -18,7 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import { Resource, Comment, ResourceRating } from '../types';
+import { Resource, Comment, ResourceRating, UserProfile } from '../types';
 import { UserAvatar } from '../components/UserAvatar';
 import { RoleBadge } from '../components/RoleBadge';
 import type { NavigateOptions } from '../App';
@@ -72,7 +72,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   onNavigate,
   openAuth,
 }) => {
-  const { profile, updateProfileData, toggleBookmark, downloadHistory, isAdmin } = useAuth();
+  const { user, profile, loading: authLoading, updateProfileData, toggleBookmark, downloadHistory, isAdmin } = useAuth();
   const {
     resources,
     discussions,
@@ -84,12 +84,26 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   } = useData();
   const { showToast } = useToast();
 
+  const activeProfile = profile || (user ? ({
+    uid: user.uid,
+    displayName: user.displayName || user.email?.split('@')[0] || 'Community Member',
+    email: user.email || '',
+    photoURL: user.photoURL || '',
+    role: (isAdmin ? 'Creator' : 'Member') as UserProfile['role'],
+    bio: '',
+    discordHandle: '',
+    youtubeHandle: '',
+    downloadsCount: 0,
+    joinedAt: new Date().toISOString(),
+    bookmarks: [],
+  } as UserProfile) : null);
+
   const [isEditing, setIsEditing] = useState(false);
-  const [displayName, setDisplayName] = useState(profile?.displayName || '');
-  const [photoURL, setPhotoURL] = useState(profile?.photoURL || '');
-  const [bio, setBio] = useState(profile?.bio || '');
-  const [discordHandle, setDiscordHandle] = useState(profile?.discordHandle || '');
-  const [youtubeHandle, setYoutubeHandle] = useState(profile?.youtubeHandle || '');
+  const [displayName, setDisplayName] = useState(activeProfile?.displayName || '');
+  const [photoURL, setPhotoURL] = useState(activeProfile?.photoURL || '');
+  const [bio, setBio] = useState(activeProfile?.bio || '');
+  const [discordHandle, setDiscordHandle] = useState(activeProfile?.discordHandle || '');
+  const [youtubeHandle, setYoutubeHandle] = useState(activeProfile?.youtubeHandle || '');
   const [processingAvatar, setProcessingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -100,22 +114,22 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   const [loadingActivity, setLoadingActivity] = useState(false);
 
   useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.displayName || '');
-      setPhotoURL(profile.photoURL || '');
-      setBio(profile.bio || '');
-      setDiscordHandle(profile.discordHandle || '');
-      setYoutubeHandle(profile.youtubeHandle || '');
+    if (activeProfile) {
+      setDisplayName(activeProfile.displayName || '');
+      setPhotoURL(activeProfile.photoURL || '');
+      setBio(activeProfile.bio || '');
+      setDiscordHandle(activeProfile.discordHandle || '');
+      setYoutubeHandle(activeProfile.youtubeHandle || '');
     }
-  }, [profile]);
+  }, [activeProfile?.displayName, activeProfile?.photoURL, activeProfile?.bio, activeProfile?.discordHandle, activeProfile?.youtubeHandle]);
 
   const loadUserActivity = useCallback(async () => {
-    if (!profile) return;
+    if (!activeProfile) return;
     setLoadingActivity(true);
     try {
       const [cmts, revs] = await Promise.all([
-        getUserActivityComments(profile.uid),
-        getUserActivityReviews(profile.uid),
+        getUserActivityComments(activeProfile.uid),
+        getUserActivityReviews(activeProfile.uid),
       ]);
       setUserComments(cmts);
       setUserReviews(revs);
@@ -124,13 +138,22 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
     } finally {
       setLoadingActivity(false);
     }
-  }, [profile, getUserActivityComments, getUserActivityReviews]);
+  }, [activeProfile?.uid, getUserActivityComments, getUserActivityReviews]);
 
   useEffect(() => {
     loadUserActivity();
   }, [loadUserActivity]);
 
-  if (!profile) {
+  if (authLoading) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-3">
+        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-xs text-slate-500 font-medium">Checking session...</p>
+      </div>
+    );
+  }
+
+  if (!activeProfile) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto">
@@ -150,11 +173,12 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
     );
   }
 
-  const bookmarkedResources = resources.filter((r) => profile.bookmarks?.includes(r.id));
-  const userDiscussions = discussions.filter((d) => d.authorId === profile.uid);
+  const curProfile = profile || activeProfile;
+  const bookmarkedResources = resources.filter((r) => curProfile.bookmarks?.includes(r.id));
+  const userDiscussions = discussions.filter((d) => d.authorId === curProfile.uid);
 
-  const persistedActivity = profile.downloadActivity || [];
-  const persistedIds = new Set(persistedActivity.map((a) => a.resourceId));
+  const persistedActivity = curProfile.downloadActivity || [];
+  const persistedIds = new Set(persistedActivity.map((a: { resourceId: string }) => a.resourceId));
   const localOnlyDownloads = resources
     .filter((r) => downloadHistory.includes(r.id) && !persistedIds.has(r.id))
     .map((r) => ({
@@ -218,38 +242,38 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 animate-fade-up">
       {/* Profile Overview Card */}
-      <div className="rounded-3xl glass-panel p-6 sm:p-8 bg-gradient-to-br from-white via-blue-50/40 to-pink-50/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="rounded-2xl glass-panel p-6 sm:p-8 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
-          <div className="ig-ring p-[2.5px] rounded-2xl shrink-0 shadow-md">
+          <div className="rounded-xl border-2 border-slate-200 bg-white shrink-0 shadow-sm overflow-hidden">
             <UserAvatar
-              src={profile.photoURL}
-              name={profile.displayName}
+              src={curProfile.photoURL}
+              name={curProfile.displayName}
               sizeClass="w-20 h-20 text-2xl"
-              className="rounded-[14px] bg-white"
+              className="rounded-lg bg-white"
             />
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-950">
-                {profile.displayName}
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-zinc-950">
+                {curProfile.displayName}
               </h1>
-              <RoleBadge role={profile.role} size="sm" />
+              <RoleBadge role={curProfile.role} size="sm" />
             </div>
 
             <p className="text-xs text-slate-600 max-w-lg leading-relaxed">
-              {profile.bio || 'No bio added yet. Click Edit Profile to introduce yourself.'}
+              {curProfile.bio || 'No bio added yet. Click Edit Profile to introduce yourself.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-1">
               <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-blue-600" /> Joined{' '}
-                {new Date(profile.joinedAt).toLocaleDateString()}
+                <Calendar className="w-3.5 h-3.5 text-blue-700" /> Joined{' '}
+                {new Date(curProfile.joinedAt).toLocaleDateString()}
               </span>
-              {profile.discordHandle && (
-                <span className="text-indigo-600 font-medium">Discord: {profile.discordHandle}</span>
+              {curProfile.discordHandle && (
+                <span className="text-blue-700 font-medium">Discord: {curProfile.discordHandle}</span>
               )}
-              {profile.youtubeHandle && (
-                <span className="text-red-600 font-medium">YouTube: {profile.youtubeHandle}</span>
+              {curProfile.youtubeHandle && (
+                <span className="text-zinc-900 font-medium">YouTube: {curProfile.youtubeHandle}</span>
               )}
             </div>
           </div>
@@ -259,11 +283,11 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <button
             onClick={() => {
               setIsEditing(!isEditing);
-              setDisplayName(profile.displayName);
-              setPhotoURL(profile.photoURL || '');
-              setBio(profile.bio || '');
-              setDiscordHandle(profile.discordHandle || '');
-              setYoutubeHandle(profile.youtubeHandle || '');
+              setDisplayName(curProfile.displayName);
+              setPhotoURL(curProfile.photoURL || '');
+              setBio(curProfile.bio || '');
+              setDiscordHandle(curProfile.discordHandle || '');
+              setYoutubeHandle(curProfile.youtubeHandle || '');
             }}
             className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold shadow-sm transition"
           >
@@ -274,7 +298,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           {isAdmin && (
             <button
               onClick={() => setCurrentTab('admin')}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-xs font-bold transition"
+              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold transition"
             >
               <Shield className="w-4 h-4" />
               <span>Admin Panel</span>
@@ -298,7 +322,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <UserAvatar
               src={photoURL}
-              name={displayName || profile.displayName}
+              name={displayName || curProfile.displayName}
               sizeClass="w-16 h-16 text-xl"
               className="rounded-2xl ring-2 ring-blue-200 shrink-0"
             />
@@ -414,13 +438,13 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
       )}
 
       {/* Metric Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
         <div className="p-4 rounded-2xl glass-panel text-center">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Saved Bookmarks
           </span>
-          <div className="font-display text-2xl font-black text-pink-600 font-mono mt-1">
-            {profile.bookmarks?.length || 0}
+          <div className="font-display text-2xl font-black text-zinc-950 font-mono mt-1">
+            {curProfile.bookmarks?.length || 0}
           </div>
         </div>
 
@@ -428,8 +452,8 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Total Downloads
           </span>
-          <div className="font-display text-2xl font-black text-blue-600 font-mono mt-1">
-            {profile.downloadsCount || 0}
+          <div className="font-display text-2xl font-black text-blue-700 font-mono mt-1">
+            {curProfile.downloadsCount || 0}
           </div>
         </div>
 
@@ -437,7 +461,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Topics &amp; Comments
           </span>
-          <div className="font-display text-2xl font-black text-sky-600 font-mono mt-1">
+          <div className="font-display text-2xl font-black text-zinc-950 font-mono mt-1">
             {userDiscussions.length + userComments.length}
           </div>
         </div>
@@ -446,7 +470,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Resource Reviews
           </span>
-          <div className="font-display text-2xl font-black text-orange-500 font-mono mt-1">
+          <div className="font-display text-2xl font-black text-blue-700 font-mono mt-1">
             {userReviews.length}
           </div>
         </div>
@@ -549,7 +573,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                             className="w-full h-full object-cover group-hover:scale-105 transition"
                           />
                         ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-blue-600 to-pink-500 flex items-center justify-center">
+                          <div className="w-full h-full bg-gradient-to-br from-zinc-950 to-blue-800 flex items-center justify-center">
                             <Download className="w-8 h-8 text-white/60" />
                           </div>
                         )}
@@ -558,7 +582,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                             e.stopPropagation();
                             toggleBookmark(res.id);
                           }}
-                          className="absolute top-2 right-2 p-1.5 rounded-full bg-white/90 text-pink-600 shadow-sm"
+                          className="absolute top-2 right-2 p-1.5 rounded-full bg-white/95 text-blue-700 shadow-sm"
                           title="Remove bookmark"
                         >
                           <Bookmark className="w-3.5 h-3.5 fill-current" />
@@ -811,7 +835,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                         <span className="text-xs font-bold text-slate-950 hover:text-blue-600 transition">
                           {rev.resourceTitle}
                         </span>
-                        <div className="flex items-center gap-0.5 text-orange-500">
+                        <div className="flex items-center gap-0.5 text-blue-700">
                           {[1, 2, 3, 4, 5].map((s) => (
                             <Star
                               key={s}

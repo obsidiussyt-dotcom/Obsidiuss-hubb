@@ -43,7 +43,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
         message: message.trim(),
       });
       setSubmitted(true);
-      showToast('Message sent to Bhaskar Yadav (Obsidiuss).', 'success');
+      showToast('Message sent to Obsidiuss.', 'success');
       setName('');
       setEmail('');
       setSubject('');
@@ -58,32 +58,32 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10 animate-fade-up">
       <div className="space-y-2 text-center max-w-2xl mx-auto">
-        <p className="text-xs font-semibold tracking-wider uppercase text-blue-600">
-          Direct Contact · Bhaskar Yadav (Obsidiuss)
+        <p className="text-xs font-semibold tracking-wider uppercase text-blue-700">
+          Direct Contact · Obsidiuss
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
+        <h1 className="font-display text-3xl sm:text-5xl font-black text-zinc-950 tracking-tight">
           Contact Owner
         </h1>
         <p className="text-sm text-slate-600">
-          Send a bug report, feature suggestion, or collaboration inquiry directly to Bhaskar Yadav.
+          Send a bug report, feature suggestion, or collaboration inquiry directly to Obsidiuss.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 sm:gap-8">
-        <div className="lg:col-span-3 rounded-3xl glass-panel p-6 sm:p-8">
+        <div className="lg:col-span-3 rounded-2xl glass-panel p-6 sm:p-8">
           {submitted ? (
             <div className="py-10 text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="font-display text-xl font-bold text-slate-950">Message Sent</h3>
+              <h3 className="font-display text-xl font-bold text-zinc-950">Message Sent</h3>
               <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Your message has been delivered to Bhaskar Yadav (Obsidiuss).
+                Your message has been delivered to Obsidiuss.
               </p>
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+                className="min-h-[42px] px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition"
               >
                 Send Another Message
               </button>
@@ -151,7 +151,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[46px] flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-sky-500 to-blue-600 hover:from-blue-700 hover:to-sky-600 text-white text-sm font-bold shadow-md shadow-blue-600/20 transition active:scale-[0.99] disabled:opacity-50"
+                className="w-full min-h-[46px] flex items-center justify-center gap-2 py-3 rounded-lg bg-zinc-950 hover:bg-blue-700 text-white text-sm font-bold transition disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>{submitting ? 'Sending...' : 'Send Message'}</span>
@@ -161,8 +161,8 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
         </div>
 
         <div className="lg:col-span-2 space-y-4">
-          <div className="p-6 rounded-3xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-            <div className="flex items-center gap-2 text-indigo-700">
+          <div className="p-6 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
+            <div className="flex items-center gap-2 text-blue-800">
               <MessageSquare className="w-5 h-5" />
               <h3 className="text-sm font-bold">Discord Support</h3>
             </div>
@@ -173,26 +173,26 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
               href="https://discord.com/invite/aAgf7bnCNd"
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5865F2] hover:bg-[#4752c4] text-white text-xs font-bold shadow-sm transition"
+              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition"
             >
               <span>Join Discord</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
 
-          <div className="p-6 rounded-3xl glass-panel space-y-3 text-xs text-slate-600">
-            <h4 className="font-bold text-slate-950 text-sm">Owner</h4>
-            <p className="flex items-center gap-2 text-slate-800 font-medium">
-              <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-              <span>Bhaskar Yadav (Obsidiuss)</span>
+          <div className="p-6 rounded-2xl glass-panel space-y-3 text-xs text-slate-600">
+            <h4 className="font-bold text-zinc-950 text-sm">Owner</h4>
+            <p className="flex items-center gap-2 text-zinc-900 font-medium">
+              <Mail className="w-4 h-4 text-blue-700 shrink-0" />
+              <span>Obsidiuss</span>
             </p>
             {onOpenRules && (
               <button
                 type="button"
                 onClick={onOpenRules}
-                className="min-h-[42px] w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition text-left"
+                className="min-h-[42px] w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-zinc-900 font-semibold transition text-left"
               >
-                <BookOpen className="w-4 h-4 text-pink-500" />
+                <BookOpen className="w-4 h-4 text-blue-700" />
                 <span>Read Community Rules</span>
               </button>
             )}

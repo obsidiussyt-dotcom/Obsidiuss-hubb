@@ -4,24 +4,24 @@
   :root {
     --bg-canvas: #ffffff;
     --surface-card: #ffffff;
-    --surface-soft: #f4f8ff;
-    --accent-blue: #2563eb;
-    --accent-sky: #0284c7;
-    --accent-orange: #f97316;
-    --accent-pink: #ec4899;
+    --surface-soft: #f8fafc;
+    --ink-black: #0a0a0a;
+    --accent-blue: #1d4ed8;
+    --accent-blue-mid: #2563eb;
   }
 
   body {
     background-color: var(--bg-canvas);
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: var(--ink-black);
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
   }
 
   code, pre, .font-mono {
@@ -46,7 +46,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #64748b;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -57,30 +57,29 @@
   scrollbar-width: none;
 }
 
-/* Clean & Sharp White + Blue Surface Panels */
+/* Classic White + Crisp 1px Border Surface */
 .glass-panel {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.04);
 }
 
 .glass-panel-hover {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
 }
 
 .glass-panel-hover:hover {
-  border-color: rgba(37, 99, 235, 0.45);
-  box-shadow: 0 12px 28px -10px rgba(37, 99, 235, 0.16);
-  transform: translateY(-2px);
+  border-color: #1d4ed8;
+  box-shadow: 0 6px 16px -6px rgba(29, 78, 216, 0.14);
+  transform: translateY(-1px);
 }
 
-/* Keyframe Animations (Compositor-Only) */
 @keyframes fadeUpIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -91,7 +90,7 @@
 @keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(8px);
+    transform: scale(0.98) translateY(6px);
   }
   to {
     opacity: 1;
@@ -99,92 +98,41 @@
   }
 }
 
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -14px, 0) scale(1.03);
-  }
-}
-
 @keyframes heartBurst {
   0% {
     opacity: 0;
-    transform: scale(0.35) rotate(-10deg);
+    transform: scale(0.35);
   }
-  28% {
+  30% {
     opacity: 1;
-    transform: scale(1.22) rotate(4deg);
+    transform: scale(1.18);
   }
-  55% {
+  60% {
     opacity: 1;
-    transform: scale(0.95) rotate(0deg);
+    transform: scale(0.96);
   }
   100% {
     opacity: 0;
-    transform: scale(1.35) translateY(-18px);
-  }
-}
-
-@keyframes vinylSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes gradientFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
+    transform: scale(1.28) translateY(-14px);
   }
 }
 
 .animate-fade-up {
-  animation: fadeUpIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeUpIn 0.24s ease-out both;
 }
 
 .animate-modal-pop {
-  animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-float-slow {
-  animation: floatSlow 8s ease-in-out infinite;
+  animation: modalPopIn 0.2s ease-out both;
 }
 
 .animate-heart-burst {
-  animation: heartBurst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-vinyl-spin {
-  animation: vinylSpin 7s linear infinite;
-}
-
-.animate-gradient-flow {
-  background-size: 200% 200%;
-  animation: gradientFlow 7s ease infinite;
-}
-
-/* Instagram-style Story/Reel Ring */
-.ig-ring {
-  background: linear-gradient(135deg, #f97316 0%, #ec4899 48%, #2563eb 100%);
+  animation: heartBurst 0.75s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-modal-pop,
-  .animate-float-slow,
   .animate-heart-burst,
-  .animate-vinyl-spin,
-  .animate-gradient-flow,
   .glass-panel-hover {
     animation: none !important;
     transition: none !important;

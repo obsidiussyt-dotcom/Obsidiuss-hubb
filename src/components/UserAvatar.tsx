@@ -42,7 +42,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   return (
     <div
       aria-label={name}
-      className={`${sizeClass} shrink-0 bg-gradient-to-br from-blue-600 via-sky-500 to-pink-500 flex items-center justify-center font-extrabold text-white select-none ${className}`}
+      className={`${sizeClass} shrink-0 bg-zinc-950 border border-zinc-800 flex items-center justify-center font-bold text-white select-none ${className}`}
     >
       {initials}
     </div>

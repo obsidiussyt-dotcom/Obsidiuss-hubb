@@ -48,14 +48,14 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
         category,
         tags: tags.length > 0 ? tags : ['General'],
       });
-      showToast('Discussion topic published!', 'success');
+      showToast('Discussion topic published.', 'success');
       setTitle('');
       setContent('');
       setTagsInput('');
       onSuccess();
       onClose();
     } catch {
-      showToast('Failed to post discussion. Please check your credentials.', 'error');
+      showToast('Failed to post discussion. Please verify your session.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -63,26 +63,26 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl rounded-3xl border border-slate-200 shadow-2xl bg-white text-slate-800 overflow-hidden animate-modal-pop"
+        className="relative w-full max-w-xl rounded-lg border border-slate-200 shadow-lg bg-white text-slate-800 overflow-hidden animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
-              <MessageSquarePlus className="w-5 h-5" />
+            <div className="p-2 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+              <MessageSquarePlus className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-950">Start New Discussion</h3>
-              <p className="text-xs text-slate-500">Share with the OBSIDIUSS HUB community</p>
+              <h3 className="text-sm font-bold text-zinc-950">Start New Discussion</h3>
+              <p className="text-xs text-slate-500">OBSIDIUSS HUB Forum</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-slate-900"
+            className="p-1.5 rounded-md bg-slate-100 text-slate-500 hover:text-zinc-950 transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -91,29 +91,29 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-800 mb-1.5">
               Topic Title
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Best settings for 240FPS on Bedwars with FPS Booster?"
+              placeholder="Topic title"
               maxLength={120}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+              className="w-full px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 placeholder-slate-400 text-xs focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-zinc-800 mb-1.5">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Discussion['category'])}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               >
                 <option value="General">General Discussion</option>
                 <option value="Minecraft">Minecraft Mods & Clients</option>
@@ -125,7 +125,7 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-zinc-800 mb-1.5">
                 Tags (Comma separated)
               </label>
               <input
@@ -133,43 +133,43 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder="PVP, Sodium, FPS"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                className="w-full px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 placeholder-slate-400 text-xs focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-800 mb-1.5">
               Content
             </label>
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={5}
-              placeholder="Explain your topic, question, or idea in detail. Be friendly and constructive!"
+              placeholder="Explain your topic, question, or suggestion"
               maxLength={5000}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 resize-none"
+              className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 resize-none transition-colors"
               required
             />
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <span className="text-[11px] text-slate-500">
-              Posting as:{' '}
-              <span className="text-blue-600 font-semibold">{profile?.displayName || 'Guest'}</span>
+            <span className="text-xs text-slate-500">
+              Posting as{' '}
+              <span className="text-blue-700 font-medium">{profile?.displayName || 'Guest'}</span>
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                className="px-4 py-2 rounded-md text-xs font-medium text-slate-600 hover:text-zinc-950 transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                className="px-5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
               >
                 {submitting ? 'Publishing...' : 'Create Topic'}
               </button>

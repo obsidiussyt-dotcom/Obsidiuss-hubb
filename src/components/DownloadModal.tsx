@@ -18,7 +18,6 @@ import {
   MessageSquare,
   Lock,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { Resource, ResourceRating } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -100,13 +99,6 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     setIsDownloading(true);
 
     try {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.7 },
-        colors: ['#0a0a0a', '#1d4ed8', '#2563eb', '#ffffff'],
-      });
-
       await incrementDownload(liveResource.id);
       await recordDownload(liveResource.id, {
         title: liveResource.title,
@@ -114,7 +106,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
         category: liveResource.category,
       });
 
-      showToast(`Downloading ${liveResource.title} (${liveResource.version})!`, 'success');
+      showToast(`Downloading ${liveResource.title} (${liveResource.version}).`, 'success');
 
       const targetUrl =
         isMirror && liveResource.mirrorUrl ? liveResource.mirrorUrl : liveResource.downloadUrl;
@@ -127,9 +119,9 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
       link.click();
       document.body.removeChild(link);
     } catch {
-      showToast('Could not track download, opening file link directly.', 'info');
+      showToast('Could not track download. Opening file link directly.', 'info');
     } finally {
-      setTimeout(() => setIsDownloading(false), 1200);
+      setTimeout(() => setIsDownloading(false), 1000);
     }
   };
 
@@ -137,7 +129,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     const url = `${window.location.origin}${buildHref('resources', { resourceId: liveResource.id })}`;
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(url);
-      showToast('Direct resource link copied to clipboard!', 'success');
+      showToast('Resource link copied to clipboard.', 'success');
     }
   };
 
@@ -148,7 +140,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
       return;
     }
     const added = await toggleBookmark(liveResource.id);
-    showToast(added ? 'Saved to your bookmarks!' : 'Removed from bookmarks', 'info');
+    showToast(added ? 'Saved to bookmarks.' : 'Removed from bookmarks.', 'info');
   };
 
   const handleRateSubmit = async (e: React.FormEvent) => {
@@ -160,7 +152,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     setSubmittingRating(true);
     try {
       await rateResource(liveResource.id, userStars, reviewText);
-      showToast('Your rating & review have been saved!', 'success');
+      showToast('Rating and review saved.', 'success');
     } catch {
       showToast('Failed to save rating. Please try again.', 'error');
     } finally {
@@ -180,7 +172,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
       showToast(
         isAdmin && user?.uid !== ratingUserId
           ? 'Review removed by administrator.'
-          : 'Your review has been deleted.',
+          : 'Review deleted.',
         'info'
       );
     } catch {
@@ -198,34 +190,34 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 shadow-2xl bg-white text-slate-800 animate-modal-pop"
+        className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-lg border border-slate-200 shadow-lg bg-white text-slate-800 animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Banner & Close (intentional dark scrim over media for contrast) */}
-        <div className="relative h-56 sm:h-64 w-full overflow-hidden rounded-t-2xl bg-zinc-950">
+        {/* Header Banner & Close */}
+        <div className="relative h-56 sm:h-64 w-full overflow-hidden rounded-t-lg bg-zinc-950">
           {liveResource.thumbnailUrl ? (
             <img
               src={liveResource.thumbnailUrl}
               alt={liveResource.title}
-              className="w-full h-full object-cover opacity-75"
+              className="w-full h-full object-cover opacity-65"
             />
           ) : (
             <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
-              <Layers className="w-16 h-16 text-blue-600/40" />
+              <Layers className="w-12 h-12 text-blue-600/50" />
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/40 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-32 bg-black/75" />
 
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-lg bg-white hover:bg-slate-100 text-zinc-950 shadow-md transition"
+            className="absolute top-4 right-4 p-2 rounded-md bg-white hover:bg-slate-100 text-zinc-950 shadow-sm transition-colors"
             aria-label="Close dialog"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
 
           <div className="absolute bottom-4 left-6 right-6 flex flex-wrap items-end justify-between gap-3">
@@ -237,23 +229,23 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     onClose();
                     onNavigate?.('resources', { category: liveResource.category });
                   }}
-                  className="px-2 py-0.5 rounded bg-blue-700 text-white font-bold uppercase tracking-wider hover:bg-blue-600 transition"
+                  className="px-2 py-0.5 rounded bg-blue-700 text-white font-semibold hover:bg-blue-600 transition-colors"
                   title={`Browse all ${liveResource.category} resources`}
                 >
                   {liveResource.category}
                 </button>
                 <span className="text-white/60">·</span>
-                <span className="font-semibold text-white/90">{liveResource.version}</span>
+                <span className="font-medium text-white/90">{liveResource.version}</span>
                 {liveResource.featured && (
                   <>
                     <span className="text-white/60">·</span>
-                    <span className="flex items-center gap-1 font-bold text-blue-300">
-                      <CheckCircle2 className="w-3 h-3 text-blue-400" /> Featured
+                    <span className="flex items-center gap-1 font-medium text-blue-300">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" /> Featured
                     </span>
                   </>
                 )}
               </div>
-              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-white leading-tight">
                 {liveResource.title}
               </h2>
             </div>
@@ -265,18 +257,18 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <Download className="w-4 h-4 text-blue-700" />
-              <span className="font-semibold text-zinc-950 font-mono">
+              <span className="font-semibold text-zinc-950 font-mono tabular-nums">
                 {(liveResource.downloadsCount || 0).toLocaleString()}
               </span>
               <span>downloads</span>
             </div>
             <div className="flex items-center gap-1.5">
               <HardDrive className="w-4 h-4 text-zinc-800" />
-              <span className="font-semibold text-zinc-950 font-mono">{liveResource.fileSize}</span>
+              <span className="font-semibold text-zinc-950 font-mono tabular-nums">{liveResource.fileSize}</span>
             </div>
             <div className="flex items-center gap-1 text-blue-700">
               <Star className="w-3.5 h-3.5 fill-current" />
-              <span className="font-bold text-zinc-950 font-mono">
+              <span className="font-semibold text-zinc-950 font-mono tabular-nums">
                 {liveResource.ratingCount && liveResource.ratingCount > 0
                   ? `${liveResource.rating.toFixed(1)} (${liveResource.ratingCount})`
                   : 'Unrated'}
@@ -287,7 +279,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handleBookmarkClick}
-              className={`p-2.5 rounded-lg border transition ${
+              className={`p-2 rounded-md border transition-colors ${
                 isBookmarked
                   ? 'bg-blue-50 border-blue-300 text-blue-700'
                   : 'bg-white border-slate-200 text-slate-500 hover:text-zinc-950 hover:bg-slate-100'
@@ -299,7 +291,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
             <button
               onClick={handleShare}
-              className="p-2.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition"
+              className="p-2 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition-colors"
               title="Share resource"
             >
               <Share2 className="w-4 h-4" />
@@ -307,7 +299,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
             <button
               onClick={() => onOpenReport(liveResource.id, liveResource.title)}
-              className="p-2.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
+              className="p-2 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
               title="Report issue"
             >
               <Flag className="w-4 h-4" />
@@ -316,12 +308,12 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
             <button
               onClick={() => handleDownload(false)}
               disabled={isDownloading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition active:scale-95 disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {!user ? (
                 <Lock className="w-4 h-4" />
               ) : (
-                <Download className={`w-4 h-4 ${isDownloading ? 'animate-bounce' : ''}`} />
+                <Download className="w-4 h-4" />
               )}
               <span>
                 {!user ? 'Sign In to Download' : isDownloading ? 'Starting...' : 'Direct Download'}
@@ -337,10 +329,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+                className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                   activeTab === tab
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                    ? 'bg-blue-700 text-white font-semibold'
+                    : 'text-slate-600 hover:text-zinc-950 hover:bg-slate-100'
                 }`}
               >
                 {tab === 'overview' && 'Overview'}
@@ -357,7 +349,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           {activeTab === 'overview' && (
             <div className="space-y-5">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                <h4 className="text-xs font-semibold text-slate-500 mb-2">
                   Description
                 </h4>
                 <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
@@ -367,8 +359,8 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
               {liveResource.tags?.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                    Tags & Compatibility
+                  <h4 className="text-xs font-semibold text-slate-500 mb-2">
+                    Tags &amp; Compatibility
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
                     {liveResource.tags.map((tag) => (
@@ -379,7 +371,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                           onClose();
                           onNavigate?.('resources', { search: tag });
                         }}
-                        className="px-2.5 py-1 rounded-lg text-xs bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 transition"
+                        className="px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-xs text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 transition-colors"
                       >
                         #{tag}
                       </button>
@@ -388,33 +380,33 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                 </div>
               )}
 
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
                 <div className="flex items-center gap-2">
-                  <UserIcon className="w-4 h-4 text-blue-600" />
+                  <UserIcon className="w-4 h-4 text-blue-700" />
                   <span>
-                    Published by <strong className="text-slate-950">{liveResource.authorName}</strong>
+                    Published by <strong className="font-semibold text-zinc-950">{liveResource.authorName}</strong>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-zinc-900" />
-                  <span>Released {new Date(liveResource.createdAt).toLocaleDateString()}</span>
+                  <span className="tabular-nums">Released {new Date(liveResource.createdAt).toLocaleDateString()}</span>
                 </div>
               </div>
 
               {liveResource.mirrorUrl && (
-                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center justify-between gap-4">
+                <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-bold text-slate-950">Alternative Mirror Download</p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs font-semibold text-zinc-950">Alternative Mirror Download</p>
+                    <p className="text-xs text-slate-600">
                       Backup download link provided by the creator.
                     </p>
                   </div>
                   <button
                     onClick={() => handleDownload(true)}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-xs font-semibold text-blue-700 hover:text-white transition shrink-0"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-blue-700 border border-blue-200 hover:border-blue-700 text-xs font-semibold text-blue-700 hover:text-white transition-colors shrink-0"
                   >
                     <span>Mirror Link</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}
@@ -424,14 +416,14 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           {activeTab === 'changelog' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Version History & Release Notes
+                <h4 className="text-xs font-semibold text-slate-500">
+                  Version History &amp; Release Notes
                 </h4>
-                <span className="text-xs text-blue-600 font-mono font-semibold">
+                <span className="text-xs text-blue-700 font-mono font-semibold">
                   {liveResource.version}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs text-slate-700 whitespace-pre-line leading-relaxed">
                 {liveResource.changelog || 'No changelog notes added for this release yet.'}
               </div>
             </div>
@@ -439,16 +431,16 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
           {activeTab === 'install' && (
             <div className="space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Requirements & Installation Notes
+              <h4 className="text-xs font-semibold text-slate-500">
+                Requirements &amp; Installation Notes
               </h4>
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-3 leading-relaxed">
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-3 leading-relaxed">
                 <p>
-                  <strong className="text-slate-950">System Requirements:</strong>{' '}
+                  <strong className="font-semibold text-zinc-950">System Requirements:</strong>{' '}
                   {liveResource.requirements || 'No specific system requirements specified.'}
                 </p>
                 <p>
-                  <strong className="text-slate-950">Need Help?</strong> Ask a question in{' '}
+                  <strong className="font-semibold text-zinc-950">Need Help?</strong> Ask a question in{' '}
                   <a
                     href="/community"
                     onClick={(e) => {
@@ -456,7 +448,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                       onClose();
                       onNavigate?.('community');
                     }}
-                    className="text-blue-600 hover:text-blue-800 underline font-semibold"
+                    className="text-blue-700 hover:text-blue-800 underline font-medium"
                   >
                     Community Discussions
                   </a>{' '}
@@ -468,7 +460,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                       onClose();
                       onNavigate?.('contact');
                     }}
-                    className="text-blue-700 hover:text-blue-900 underline font-semibold"
+                    className="text-blue-700 hover:text-blue-900 underline font-medium"
                   >
                     Contact &amp; Feedback
                   </a>.
@@ -480,10 +472,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           {activeTab === 'reviews' && (
             <div className="space-y-6">
               {/* Rating Summary & Breakdown */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+              <div className="p-4 sm:p-5 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                 <div className="sm:col-span-4 text-center sm:text-left sm:border-r border-slate-200 sm:pr-4">
-                  <div className="font-display text-4xl font-black text-slate-950 font-mono tabular-nums">
-                    {ratings.length > 0 ? avgStars.toFixed(1) : '—'}
+                  <div className="text-4xl font-bold text-zinc-950 font-mono tabular-nums">
+                    {ratings.length > 0 ? avgStars.toFixed(1) : '-'}
                   </div>
                   <div className="flex items-center justify-center sm:justify-start gap-1 text-blue-700 my-1.5">
                     {[1, 2, 3, 4, 5].map((s) => (
@@ -495,7 +487,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                       />
                     ))}
                   </div>
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-xs text-slate-500 font-mono tabular-nums">
                     {ratings.length} {ratings.length === 1 ? 'review' : 'reviews'}
                   </p>
                 </div>
@@ -505,14 +497,14 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     const count = ratings.filter((r) => Math.round(r.stars) === starVal).length;
                     const pct = ratings.length > 0 ? Math.round((count / ratings.length) * 100) : 0;
                     return (
-                      <div key={starVal} className="flex items-center gap-2.5 text-[11px] font-mono">
+                      <div key={starVal} className="flex items-center gap-2.5 text-xs font-mono tabular-nums">
                         <span className="w-8 text-slate-600 flex items-center gap-0.5 shrink-0">
                           {starVal}
                           <Star className="w-3 h-3 text-blue-700 fill-current" />
                         </span>
-                        <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                        <div className="flex-1 h-2 rounded bg-slate-200 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-blue-700 transition-all duration-300"
+                            className="h-full rounded bg-blue-700 transition-[width] duration-200"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -526,10 +518,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
               {/* Rate & Review Form */}
               <form
                 onSubmit={handleRateSubmit}
-                className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+                className="p-4 sm:p-5 rounded-lg bg-slate-50 border border-slate-200 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-zinc-950 flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-zinc-950 flex items-center gap-1.5">
                     <MessageSquare className="w-3.5 h-3.5 text-blue-700" />
                     <span>{myExistingReview ? 'Update Your Review' : 'Rate & Review This Resource'}</span>
                   </span>
@@ -540,11 +532,11 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                           key={star}
                           type="button"
                           onClick={() => setUserStars(star)}
-                          className="p-1 focus:outline-none transition hover:scale-110"
+                          className="p-1 focus:outline-none transition-colors"
                           title={`${star} ${star === 1 ? 'Star' : 'Stars'}`}
                         >
                           <Star
-                            className={`w-4 h-4 transition ${
+                            className={`w-4 h-4 transition-colors ${
                               star <= userStars
                                 ? 'text-blue-700 fill-current'
                                 : 'text-slate-300 hover:text-blue-500'
@@ -553,7 +545,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                         </button>
                       ))}
                     </div>
-                    <span className="text-[11px] font-mono text-blue-700 font-semibold ml-1">
+                    <span className="text-xs font-mono tabular-nums text-blue-700 font-semibold ml-1">
                       {userStars}/5
                     </span>
                   </div>
@@ -567,14 +559,14 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     maxLength={500}
                     placeholder={
                       profile
-                        ? 'Share your experience, performance notes, or feedback (optional)...'
-                        : 'Sign in to leave a rating and review.'
+                        ? 'Share performance notes or feedback (optional)'
+                        : 'Sign in to leave a rating and review'
                     }
                     disabled={!profile}
-                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 resize-none disabled:opacity-60"
+                    className="w-full px-3 py-2.5 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700 resize-none disabled:opacity-60 transition-colors"
                   />
                   {profile && (
-                    <div className="flex justify-end text-[10px] font-mono text-slate-400 mt-1">
+                    <div className="flex justify-end text-xs font-mono tabular-nums text-slate-400 mt-1">
                       {reviewText.length}/500
                     </div>
                   )}
@@ -586,7 +578,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                       type="button"
                       disabled={deletingReview}
                       onClick={() => handleDeleteReview(myExistingReview.userId)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete My Review</span>
@@ -599,7 +591,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     <button
                       type="submit"
                       disabled={submittingRating}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>
@@ -617,7 +609,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                         onClose();
                         openAuth?.();
                       }}
-                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                     >
                       Sign In to Rate
                     </button>
@@ -628,7 +620,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
               {/* Ratings List */}
               {ratings.length === 0 ? (
                 <p className="text-xs text-slate-500 text-center py-4">
-                  No community reviews yet. Be the first to rate this resource!
+                  No community reviews yet. Be the first to rate this resource.
                 </p>
               ) : (
                 <div className="space-y-2.5">
@@ -640,7 +632,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     return (
                       <div
                         key={rat.id}
-                        className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+                        className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5">
@@ -648,20 +640,20 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                               src={rat.userAvatar}
                               name={rat.userName}
                               sizeClass="w-8 h-8 text-xs"
-                              className="rounded-xl ring-1 ring-slate-200"
+                              className="rounded ring-1 ring-slate-200"
                             />
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-xs font-bold text-slate-950">
+                                <span className="text-xs font-semibold text-zinc-950">
                                   {rat.userName}
                                 </span>
                                 {isOwner && (
-                                  <span className="text-[10px] font-mono text-blue-600 font-semibold">
+                                  <span className="text-xs font-mono text-blue-700 font-medium">
                                     (You)
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono">
+                              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono tabular-nums">
                                 <span>{new Date(rat.createdAt).toLocaleDateString()}</span>
                                 {isEdited && <span>· edited</span>}
                               </div>
@@ -690,28 +682,28 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                                     'review'
                                   )
                                 }
-                                className="p-1 text-slate-400 hover:text-rose-600 transition"
+                                className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                                 title="Report review"
                               >
-                                <Flag className="w-3 h-3" />
+                                <Flag className="w-3.5 h-3.5" />
                               </button>
                             )}
 
                             {canDelete && (
                               confirmDeleteReviewId === rat.userId ? (
-                                <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-lg px-2 py-0.5">
+                                <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 rounded px-2 py-0.5">
                                   <button
                                     type="button"
                                     disabled={deletingReview}
                                     onClick={() => handleDeleteReview(rat.userId)}
-                                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800"
+                                    className="text-xs font-semibold text-rose-600 hover:text-rose-800"
                                   >
                                     Delete
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteReviewId(null)}
-                                    className="text-[10px] text-slate-500 hover:text-slate-900 ml-1"
+                                    className="text-xs text-slate-500 hover:text-zinc-950 ml-1"
                                   >
                                     Cancel
                                   </button>
@@ -720,7 +712,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteReviewId(rat.userId)}
-                                  className="p-1 text-slate-400 hover:text-rose-600 transition"
+                                  className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                                   title={
                                     isAdmin && !isOwner
                                       ? 'Moderate: Delete review'

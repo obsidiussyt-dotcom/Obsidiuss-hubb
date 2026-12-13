@@ -19,9 +19,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  h1, h2, h3, .font-display {
+  h1, .font-display {
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     letter-spacing: -0.02em;
+  }
+
+  h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   }
 
   code, pre, .font-mono {
@@ -42,7 +46,7 @@
 
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 9999px;
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -61,25 +65,20 @@
 .glass-panel {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.04);
 }
 
 .glass-panel-hover {
-  transition: transform 0.16s ease,
-    box-shadow 0.16s ease,
-    border-color 0.16s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .glass-panel-hover:hover {
   border-color: #1d4ed8;
-  box-shadow: 0 6px 16px -6px rgba(29, 78, 216, 0.14);
-  transform: translateY(-1px);
 }
 
 @keyframes fadeUpIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -90,43 +89,39 @@
 @keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: scale(0.98) translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
 @keyframes heartBurst {
   0% {
     opacity: 0;
-    transform: scale(0.35);
+    transform: scale(0.6);
   }
-  30% {
+  35% {
     opacity: 1;
-    transform: scale(1.18);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(0.96);
+    transform: scale(1.05);
   }
   100% {
     opacity: 0;
-    transform: scale(1.28) translateY(-14px);
+    transform: scale(1.1) translateY(-10px);
   }
 }
 
 .animate-fade-up {
-  animation: fadeUpIn 0.24s ease-out both;
+  animation: fadeUpIn 0.18s ease-out both;
 }
 
 .animate-modal-pop {
-  animation: modalPopIn 0.2s ease-out both;
+  animation: modalPopIn 0.16s ease-out both;
 }
 
 .animate-heart-burst {
-  animation: heartBurst 0.75s ease-out forwards;
+  animation: heartBurst 0.65s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -69,6 +69,19 @@ type AdminTab =
   | 'users'
   | 'analytics';
 
+function formatEta(elapsedMs: number, transferredBytes: number, totalBytes: number): string {
+  if (elapsedMs < 600 || transferredBytes <= 0 || totalBytes <= transferredBytes) {
+    return 'Calculating ETA';
+  }
+  const bytesPerMs = transferredBytes / elapsedMs;
+  if (bytesPerMs <= 0) return 'Calculating ETA';
+  const remainingSec = Math.ceil((totalBytes - transferredBytes) / bytesPerMs / 1000);
+  if (remainingSec < 60) return `~${remainingSec}s remaining`;
+  const mins = Math.floor(remainingSec / 60);
+  const secs = remainingSec % 60;
+  return `~${mins}m ${secs}s remaining`;
+}
+
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   openAuth,
   setCurrentTab,
@@ -135,12 +148,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [resChangelog, setResChangelog] = useState('');
   const [resRequirements, setResRequirements] = useState('');
   const [resTags, setResTags] = useState('');
-  const [uploadingField, setUploadingField] = useState<'package' | 'thumbnail' | 'projectBanner' | 'reelVideo' | null>(null);
-  const [uploadStats, setUploadStats] = useState<{ percent: number; transferredMB: string; totalMB: string; stage: string }>({
+  const [uploadingField, setUploadingField] = useState<
+    'package' | 'thumbnail' | 'projectBanner' | 'reelVideo' | null
+  >(null);
+  const [uploadStats, setUploadStats] = useState<{
+    percent: number;
+    transferredMB: string;
+    totalMB: string;
+    stage: string;
+    eta: string;
+  }>({
     percent: 0,
     transferredMB: '0',
     totalMB: '0',
     stage: 'uploading',
+    eta: '',
   });
   const [dragTarget, setDragTarget] = useState<'package' | 'thumbnail' | 'projectBanner' | null>(null);
 
@@ -188,7 +210,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [reelCatFilter, setReelCatFilter] = useState<string>('All');
   const [isAddingReel, setIsAddingReel] = useState(false);
   const [reelTitle, setReelTitle] = useState('');
-  const [reelCategory, setReelCategory] = useState<'Showcase' | 'Minecraft' | 'Android' | 'Devlog' | 'Tutorial'>('Showcase');
+  const [reelCategory, setReelCategory] = useState<
+    'Showcase' | 'Minecraft' | 'Android' | 'Devlog' | 'Tutorial'
+  >('Showcase');
   const [reelVideoUrl, setReelVideoUrl] = useState('');
   const [reelThumbUrl, setReelThumbUrl] = useState('');
   const [reelCaption, setReelCaption] = useState('');
@@ -200,8 +224,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [sendingAdminChat, setSendingAdminChat] = useState(false);
 
   // Moderation & Inbox Filters
-  const [reportStatusFilter, setReportStatusFilter] = useState<'all' | 'pending' | 'resolved' | 'dismissed'>('all');
-  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | 'new' | 'reviewed' | 'resolved'>('all');
+  const [reportStatusFilter, setReportStatusFilter] = useState<
+    'all' | 'pending' | 'resolved' | 'dismissed'
+  >('all');
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<
+    'all' | 'new' | 'reviewed' | 'resolved'
+  >('all');
 
   // Users Search & Role Filter
   const [userSearch, setUserSearch] = useState('');
@@ -254,10 +282,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   if (!isAuthorized) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center mx-auto shadow-sm">
-          <Lock className="w-8 h-8" />
+        <div className="w-12 h-12 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
         </div>
-        <h2 className="font-display text-2xl font-extrabold text-slate-950">Restricted Area</h2>
+        <h2 className="font-display text-2xl font-bold text-zinc-950">Restricted Area</h2>
         <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
           {user
             ? 'This page is not available for your account.'
@@ -267,14 +295,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {!user && (
             <button
               onClick={openAuth}
-              className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition"
+              className="px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors"
             >
               Sign In
             </button>
           )}
           <button
             onClick={() => setCurrentTab('home')}
-            className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition"
+            className="px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors"
           >
             Back to Homepage
           </button>
@@ -283,19 +311,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     );
   }
 
-  // Fast Resumable Upload Handler (file picker or drag & drop)
+  // Resumable Upload Handler (file picker or drag & drop) with ETA tracking
   const uploadTargetFile = async (
     file: File,
     target: 'package' | 'thumbnail' | 'projectBanner' | 'reelVideo'
   ) => {
     const controller = new AbortController();
     uploadAbortRef.current = controller;
+    const startedAt = Date.now();
     setUploadingField(target);
     setUploadStats({
       percent: 2,
       transferredMB: '0.00',
       totalMB: (file.size / (1024 * 1024)).toFixed(2),
       stage: file.type.startsWith('image/') ? 'compressing' : 'uploading',
+      eta: 'Starting upload',
     });
 
     try {
@@ -320,6 +350,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             transferredMB: (info.transferredBytes / (1024 * 1024)).toFixed(2),
             totalMB: (info.totalBytes / (1024 * 1024)).toFixed(2),
             stage: info.stage,
+            eta: formatEta(Date.now() - startedAt, info.transferredBytes, info.totalBytes),
           });
         },
       });
@@ -335,23 +366,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       }
 
       if (url.startsWith('data:')) {
-        showToast('Image compressed & attached cleanly!', 'success');
+        showToast('Image compressed and attached.', 'success');
       } else {
-        showToast('File uploaded to Firebase Storage!', 'success');
+        showToast('File uploaded to Firebase Storage.', 'success');
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || err?.code === 'storage/canceled') {
         showToast('Upload cancelled.', 'info');
       } else {
         showToast(
-          'Storage upload unavailable or stalled. Paste a direct GitHub / CDN URL for instant publishing.',
+          'Storage upload unavailable or stalled. Paste a direct GitHub or CDN URL for instant publishing.',
           'error'
         );
       }
     } finally {
       uploadAbortRef.current = null;
       setUploadingField(null);
-      setUploadStats({ percent: 0, transferredMB: '0', totalMB: '0', stage: 'uploading' });
+      setUploadStats({ percent: 0, transferredMB: '0', totalMB: '0', stage: 'uploading', eta: '' });
     }
   };
 
@@ -427,7 +458,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setResRequirements(r.requirements || '');
     setResTags((r.tags || []).join(', '));
     setIsAddingResource(true);
-    showToast('Cloned details — update version and download URL to publish!', 'info');
+    showToast('Cloned package details. Update the version and download link.', 'info');
   };
 
   const handleSaveResource = async (e: React.FormEvent) => {
@@ -458,7 +489,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           requirements: resRequirements.trim(),
           tags: tagsArray,
         });
-        showToast('Resource updated!', 'success');
+        showToast('Resource updated.', 'success');
       } else {
         await addResource({
           title: resTitle.trim(),
@@ -476,7 +507,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           authorId: profile?.uid || user.uid,
           authorName: profile?.displayName || 'Obsidiuss',
         });
-        showToast('Resource published!', 'success');
+        showToast('Resource published.', 'success');
       }
       resetResourceForm();
     } catch {
@@ -544,7 +575,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           tags: tagsArray,
           featured: projFeatured,
         });
-        showToast('Project updated!', 'success');
+        showToast('Project updated.', 'success');
       } else {
         await addProject({
           title: projTitle.trim(),
@@ -559,7 +590,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           tags: tagsArray,
           featured: projFeatured,
         });
-        showToast('Project published!', 'success');
+        showToast('Project published.', 'success');
       }
       resetProjectForm();
     } catch {
@@ -606,7 +637,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           category: annCategory,
           pinned: annPinned,
         });
-        showToast('Announcement updated!', 'success');
+        showToast('Announcement updated.', 'success');
       } else {
         await addAnnouncement({
           title: annTitle.trim(),
@@ -617,7 +648,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           authorId: profile?.uid || user.uid,
           authorName: profile?.displayName || 'Obsidiuss',
         });
-        showToast('Announcement published!', 'success');
+        showToast('Announcement published.', 'success');
       }
       resetAnnouncementForm();
     } catch {
@@ -635,7 +666,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       setCatName('');
       setCatSlug('');
       setCatDesc('');
-      showToast('Category created!', 'success');
+      showToast('Category created.', 'success');
     } catch {
       showToast('Failed to create category.', 'error');
     }
@@ -646,25 +677,40 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const handleSeedStarterData = async () => {
     setSeeding(true);
     try {
-      showToast('Seeding starter content to Obsidiuss Hub...', 'info');
+      showToast('Seeding starter content to OBSIDIUSS HUB.', 'info');
 
       if (categories.length === 0) {
-        await addCategory({ name: 'Minecraft Mods & Clients', slug: 'minecraft', description: 'Custom clients, FPS boosters, and QoL mods' });
-        await addCategory({ name: 'Android Apps & APKs', slug: 'android', description: 'Native utility APKs and launchers' });
-        await addCategory({ name: 'PC Software & Tools', slug: 'pc-software', description: 'Desktop performance tools and scripts' });
+        await addCategory({
+          name: 'Minecraft Mods & Clients',
+          slug: 'minecraft',
+          description: 'Custom clients, FPS boosters, and QoL mods',
+        });
+        await addCategory({
+          name: 'Android Apps & APKs',
+          slug: 'android',
+          description: 'Native utility APKs and launchers',
+        });
+        await addCategory({
+          name: 'PC Software & Tools',
+          slug: 'pc-software',
+          description: 'Desktop performance tools and scripts',
+        });
       }
 
       if (resources.length === 0) {
         await addResource({
           title: 'Obsidian Client v2.4 (Performance & PVP)',
-          description: 'High-performance Minecraft client with optimized JVM flags, fast chunk loading, built-in keystrokes, and customizable HUD.',
+          description:
+            'High-performance Minecraft client with optimized JVM flags, fast chunk loading, built-in keystrokes, and customizable HUD.',
           category: 'minecraft',
           version: '2.4.0',
-          downloadUrl: 'https://github.com/obsidiuss/obsidian-client/releases/download/v2.4.0/ObsidianClient-v2.4.0.jar',
+          downloadUrl:
+            'https://github.com/obsidiuss/obsidian-client/releases/download/v2.4.0/ObsidianClient-v2.4.0.jar',
           thumbnailUrl: '',
           fileSize: '18.4 MB',
           featured: true,
-          changelog: '- 30% reduction in memory overhead\n- Smooth 240Hz frame pacing\n- Updated keystrokes & ping display',
+          changelog:
+            '- 30% reduction in memory overhead\n- Smooth 240Hz frame pacing\n- Updated keystrokes and ping display',
           requirements: 'Java 17+ or Java 21, Minecraft 1.20.x or 1.21.x',
           tags: ['PVP', 'FPS Booster', 'Client', 'Fabric'],
           authorId: profile?.uid || user.uid,
@@ -672,14 +718,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         });
         await addResource({
           title: 'CraftForge Android Launcher v1.8',
-          description: 'Native Android application enabling high-FPS portable Minecraft with Fabric mod loader support and on-screen gesture controls.',
+          description:
+            'Native Android application enabling high-FPS portable Minecraft with Fabric mod loader support and on-screen gesture controls.',
           category: 'android',
           version: '1.8.2',
-          downloadUrl: 'https://github.com/obsidiuss/craftforge-android/releases/download/v1.8.2/CraftForge-v1.8.2.apk',
+          downloadUrl:
+            'https://github.com/obsidiuss/craftforge-android/releases/download/v1.8.2/CraftForge-v1.8.2.apk',
           thumbnailUrl: '',
           fileSize: '32.1 MB',
           featured: true,
-          changelog: '- Added Vulkan rendering support\n- Low latency touch mapping\n- Battery saver profile',
+          changelog:
+            '- Added Vulkan rendering support\n- Low latency touch mapping\n- Battery saver profile',
           requirements: 'Android 10.0+ (ARM64)',
           tags: ['Android', 'Launcher', 'APK', 'Fabric'],
           authorId: profile?.uid || user.uid,
@@ -691,7 +740,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         await addProject({
           title: 'Obsidian Core Modloader',
           tagline: 'Lightweight cross-platform JVM architecture for high-tickrate game engines.',
-          description: 'Open-source modular core engineered by Obsidiuss for high-performance client modding, zero-overhead mixins, and low-latency rendering.',
+          description:
+            'Open-source modular core engineered by Obsidiuss for high-performance client modding, zero-overhead mixins, and low-latency rendering.',
           category: 'Minecraft Client',
           status: 'Active',
           bannerUrl: '',
@@ -705,9 +755,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
       if (announcements.length === 0) {
         await addAnnouncement({
-          title: 'Welcome to OBSIDIUSS HUB – Official Creator & Modding Platform',
-          excerpt: 'Welcome to the official hub owned by Obsidiuss. Explore verified software, creator reels, live chat rooms, and private DMs.',
-          content: 'Welcome to OBSIDIUSS HUB!\n\nThis platform serves as our central portal for all verified software releases, Minecraft clients, Android APKs, developer tools, and community discussions.\n\nKey Platform Features:\n• Verified Downloads & User Reviews\n• Short Vertical Reels with sound & comments\n• Real-Time Live Chat Lounge\n• Direct 1-on-1 Messages (DMs)\n• Technical Forum & Devlogs\n\nStay connected on YouTube (@obsidiuss) and join our official Discord!',
+          title: 'OBSIDIUSS HUB: Official Creator Platform',
+          excerpt:
+            'Central portal maintained by Obsidiuss for software releases, creator reels, live chat rooms, and direct messages.',
+          content:
+            'OBSIDIUSS HUB is our central portal for software releases, Minecraft clients, Android APKs, developer tools, and community discussions.\n\nPlatform Features:\n- Verified Downloads and User Reviews\n- Short Vertical Reels with sound and comments\n- Real-Time Live Chat Lounge\n- Direct 1-on-1 Messages (DMs)\n- Technical Forum and Devlogs\n\nFollow updates on YouTube (@obsidiuss) and join our Discord server.',
           category: 'Release',
           pinned: true,
           authorId: profile?.uid || user.uid,
@@ -715,7 +767,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         });
       }
 
-      showToast('Starter content seeded successfully!', 'success');
+      showToast('Starter content seeded.', 'success');
     } catch (err: any) {
       showToast('Seeding error: ' + (err?.message || err), 'error');
     } finally {
@@ -723,7 +775,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  // Real Analytics Totals
+  // Analytics Totals
   const totalDownloads = resources.reduce((acc, r) => acc + (r.downloadsCount || 0), 0);
   const pendingReportsCount = reportsList.filter((r) => r.status === 'pending').length;
   const newFeedbackCount = feedbackList.filter((f) => f.status === 'new').length;
@@ -748,7 +800,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const filteredAdminResources = resources
     .filter((r) => {
       if (resourceCatFilter === 'featured' && !r.featured) return false;
-      if (resourceCatFilter !== 'all' && resourceCatFilter !== 'featured' && r.category !== resourceCatFilter) {
+      if (
+        resourceCatFilter !== 'all' &&
+        resourceCatFilter !== 'featured' &&
+        r.category !== resourceCatFilter
+      ) {
         return false;
       }
       const q = resourceSearch.trim().toLowerCase();
@@ -806,7 +862,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       setReelThumbUrl('');
       setReelCaption('');
       setIsAddingReel(false);
-      showToast('Reel published live!', 'success');
+      showToast('Reel published.', 'success');
     } catch {
       showToast('Failed to publish reel.', 'error');
     }
@@ -899,21 +955,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const renderDeleteButton = (key: string, onConfirm: () => Promise<void> | void) => {
     if (confirmDeleteKey === key) {
       return (
-        <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">
+        <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-md px-2 py-1">
           <button
             type="button"
             onClick={async () => {
               await onConfirm();
               setConfirmDeleteKey(null);
             }}
-            className="text-[11px] font-bold text-rose-600 hover:text-rose-800"
+            className="text-xs font-bold text-rose-700 hover:text-rose-900"
           >
             Confirm
           </button>
           <button
             type="button"
             onClick={() => setConfirmDeleteKey(null)}
-            className="text-[11px] text-slate-500 hover:text-slate-900"
+            className="text-xs text-slate-600 hover:text-zinc-950"
           >
             Cancel
           </button>
@@ -924,7 +980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       <button
         type="button"
         onClick={() => setConfirmDeleteKey(key)}
-        className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+        className="p-1.5 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors"
         title="Delete"
       >
         <Trash2 className="w-3.5 h-3.5" />
@@ -933,28 +989,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   const inputCls =
-    'w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15';
+    'w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl glass-panel border-blue-200/80 bg-gradient-to-r from-white via-blue-50/40 to-white">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-lg bg-white border border-slate-200">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/20">
-            <Shield className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-md bg-zinc-950 text-white flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="font-display text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                OBSIDIUSS Admin Control
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+                Admin Control
               </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Creator Access</span>
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Signed in as <strong className="text-slate-900">{user.email}</strong>
+              Signed in as <strong className="text-zinc-950">{user.email}</strong>
             </p>
           </div>
         </div>
@@ -965,16 +1021,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               type="button"
               onClick={handleSeedStarterData}
               disabled={seeding}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0 disabled:opacity-50"
             >
               <Database className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
-              <span>{seeding ? 'Seeding...' : 'Seed Starter Content'}</span>
+              <span>{seeding ? 'Seeding' : 'Seed Starter Content'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={exportAnalyticsJson}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-700 hover:text-blue-700 text-xs font-bold transition shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-blue-700 text-xs font-semibold transition-colors shrink-0"
           >
             <FileDown className="w-3.5 h-3.5" />
             <span>Export Report</span>
@@ -1030,15 +1086,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               key={kpi.label}
               type="button"
               onClick={() => setActiveAdminTab(kpi.tab)}
-              className={`p-3.5 rounded-2xl glass-panel text-left transition hover:border-blue-300 ${
-                kpi.highlight ? 'border-blue-300 bg-blue-50/40' : ''
+              className={`p-3.5 rounded-lg border text-left transition-colors hover:border-blue-700 ${
+                kpi.highlight
+                  ? 'border-blue-300 bg-blue-50'
+                  : 'border-slate-200 bg-white'
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+              <div className="flex items-center justify-between text-xs font-medium text-slate-600">
                 <span>{kpi.label}</span>
-                <KpiIcon className="w-3.5 h-3.5 text-blue-600" />
+                <KpiIcon className="w-3.5 h-3.5 text-blue-700" />
               </div>
-              <div className="font-display text-xl font-black text-slate-950 font-mono tabular-nums mt-1">
+              <div className="font-display text-xl font-bold text-zinc-950 font-mono tabular-nums mt-1">
                 {kpi.value}
               </div>
             </button>
@@ -1077,10 +1135,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             <button
               key={tab.id}
               onClick={() => setActiveAdminTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 active
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 hover:text-zinc-950 hover:bg-white border border-transparent hover:border-slate-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -1094,7 +1152,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'resources' && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               Resource Catalogue &amp; Uploads
             </h2>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -1104,8 +1162,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="text"
                   value={resourceSearch}
                   onChange={(e) => setResourceSearch(e.target.value)}
-                  placeholder="Filter resources..."
-                  className="pl-8 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                  placeholder="Filter resources"
+                  className="pl-8 pr-3 py-2 rounded-md bg-white border border-slate-200 text-xs text-zinc-950 focus:outline-none focus:border-blue-700"
                 />
               </div>
               <button
@@ -1113,7 +1171,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   if (isAddingResource) resetResourceForm();
                   else setIsAddingResource(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition"
+                className="flex items-center gap-2 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isAddingResource ? 'Close Form' : 'Publish Resource'}</span>
@@ -1124,7 +1182,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingResource && (
             <form
               onSubmit={handleSaveResource}
-              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-lg bg-white border border-blue-200 space-y-4"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingResourceId ? 'Edit Resource' : 'Publish New Resource'}
@@ -1210,27 +1268,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   }}
                   onDragLeave={() => setDragTarget((prev) => (prev === 'package' ? null : prev))}
                   onDrop={(e) => handleDropUpload(e, 'package')}
-                  className={`p-3 rounded-2xl border transition ${
+                  className={`p-3 rounded-lg border transition-colors ${
                     dragTarget === 'package'
-                      ? 'border-blue-500 bg-blue-50/70'
-                      : 'border-slate-200 bg-slate-50/60'
+                      ? 'border-blue-700 bg-blue-50'
+                      : 'border-slate-200 bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-semibold text-slate-700">
-                      Direct Download URL * <span className="text-[10px] font-normal text-slate-400">(or drop file here)</span>
+                      Direct Download URL *{' '}
+                      <span className="text-xs font-normal text-slate-500">(or drop file)</span>
                     </label>
                     {uploadingField === 'package' ? (
                       <button
                         type="button"
                         onClick={() => uploadAbortRef.current?.abort()}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-800"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-900 tabular-nums"
                       >
                         <X className="w-3 h-3" />
                         <span>Cancel ({uploadStats.percent}%)</span>
                       </button>
                     ) : (
-                      <label className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer">
+                      <label className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
                         <Upload className="w-3 h-3" />
                         <span>Upload File</span>
                         <input
@@ -1246,26 +1305,27 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={resDownloadUrl}
                     onChange={(e) => setResDownloadUrl(e.target.value)}
-                    placeholder="https://github.com/.../release.jar or drop file"
+                    placeholder="https://github.com/user/repo/releases/file.jar"
                     required
                     className={inputCls}
                   />
                   {uploadingField === 'package' && (
                     <div className="mt-2 space-y-1">
-                      <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div className="w-full h-1.5 rounded bg-slate-200 overflow-hidden">
                         <div
-                          className="h-full bg-blue-600 transition-all duration-150"
+                          className="h-full bg-blue-700 transition-[width] duration-150"
                           style={{ width: `${Math.max(5, uploadStats.percent)}%` }}
                         />
                       </div>
-                      <p className="text-[10px] font-mono text-slate-500">
-                        {uploadStats.percent}% · {uploadStats.transferredMB} / {uploadStats.totalMB} MB
+                      <p className="text-xs font-mono text-slate-500 tabular-nums">
+                        {uploadStats.percent}% · {uploadStats.transferredMB} / {uploadStats.totalMB} MB ·{' '}
+                        {uploadStats.eta || 'Uploading'}
                       </p>
                     </div>
                   )}
                 </div>
 
-                <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/60">
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Mirror URL (Optional)
                   </label>
@@ -1273,7 +1333,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={resMirrorUrl}
                     onChange={(e) => setResMirrorUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="Optional mirror URL"
                     className={inputCls}
                   />
                 </div>
@@ -1286,21 +1346,24 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 }}
                 onDragLeave={() => setDragTarget((prev) => (prev === 'thumbnail' ? null : prev))}
                 onDrop={(e) => handleDropUpload(e, 'thumbnail')}
-                className={`p-3 rounded-2xl border transition ${
+                className={`p-3 rounded-lg border transition-colors ${
                   dragTarget === 'thumbnail'
-                    ? 'border-blue-500 bg-blue-50/70'
-                    : 'border-slate-200 bg-slate-50/60'
+                    ? 'border-blue-700 bg-blue-50'
+                    : 'border-slate-200 bg-slate-50'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-semibold text-slate-700">
-                    Thumbnail Image URL <span className="text-[10px] font-normal text-slate-400">(auto-compressed fast upload or drop image)</span>
+                    Thumbnail Image URL{' '}
+                    <span className="text-xs font-normal text-slate-500">
+                      (auto-compressed or drop image)
+                    </span>
                   </label>
                   {uploadingField === 'thumbnail' ? (
                     <button
                       type="button"
                       onClick={() => uploadAbortRef.current?.abort()}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 tabular-nums"
                     >
                       <X className="w-3 h-3" />
                       <span>Cancel ({uploadStats.percent}%)</span>
@@ -1311,12 +1374,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setResThumbnailUrl('')}
-                          className="text-[11px] font-semibold text-rose-600 hover:underline"
+                          className="text-xs font-semibold text-rose-600 hover:underline"
                         >
                           Clear
                         </button>
                       )}
-                      <label className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer">
+                      <label className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
                         <Upload className="w-3 h-3" />
                         <span>Upload Image</span>
                         <input
@@ -1335,23 +1398,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     <img
                       src={resThumbnailUrl}
                       alt="Preview"
-                      className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-md object-cover border border-slate-200 shrink-0"
                     />
                   )}
                   <input
                     type="text"
                     value={resThumbnailUrl}
                     onChange={(e) => setResThumbnailUrl(e.target.value)}
-                    placeholder="https://... or upload/drop image"
+                    placeholder="Image URL or upload/drop file"
                     className={inputCls}
                   />
                 </div>
                 {uploadingField === 'thumbnail' && (
-                  <div className="mt-2 w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                    <div
-                      className="h-full bg-blue-600 transition-all duration-150"
-                      style={{ width: `${Math.max(8, uploadStats.percent)}%` }}
-                    />
+                  <div className="mt-2 space-y-1">
+                    <div className="w-full h-1.5 rounded bg-slate-200 overflow-hidden">
+                      <div
+                        className="h-full bg-blue-700 transition-[width] duration-150"
+                        style={{ width: `${Math.max(8, uploadStats.percent)}%` }}
+                      />
+                    </div>
+                    <p className="text-xs font-mono text-slate-500 tabular-nums">
+                      {uploadStats.percent}% · {uploadStats.eta || 'Processing'}
+                    </p>
                   </div>
                 )}
               </div>
@@ -1363,7 +1432,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   onChange={(e) => setResDesc(e.target.value)}
                   rows={3}
                   maxLength={5000}
-                  placeholder="Describe features and usage..."
+                  placeholder="Describe features and usage"
                   className={`${inputCls} resize-none`}
                 />
               </div>
@@ -1376,7 +1445,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     onChange={(e) => setResChangelog(e.target.value)}
                     rows={2}
                     maxLength={3000}
-                    placeholder="Release notes..."
+                    placeholder="Release notes"
                     className={`${inputCls} resize-none font-mono`}
                   />
                 </div>
@@ -1387,7 +1456,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     onChange={(e) => setResRequirements(e.target.value)}
                     rows={2}
                     maxLength={1000}
-                    placeholder="e.g. Fabric 1.20.4, Android 10+..."
+                    placeholder="e.g. Fabric 1.20.4, Android 10+"
                     className={`${inputCls} resize-none`}
                   />
                 </div>
@@ -1399,7 +1468,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   id="featured-check"
                   checked={resFeatured}
                   onChange={(e) => setResFeatured(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-slate-300 text-blue-700"
                 />
                 <label htmlFor="featured-check" className="text-xs text-slate-700 cursor-pointer font-medium">
                   Feature on Homepage
@@ -1410,13 +1479,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={resetResourceForm}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm transition"
+                  className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                 >
                   {editingResourceId ? 'Update Resource' : 'Publish Resource'}
                 </button>
@@ -1440,10 +1509,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setResourceCatFilter(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                     resourceCatFilter === cat.id
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                      ? 'bg-blue-700 text-white'
+                      : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                   }`}
                 >
                   {cat.label}
@@ -1452,11 +1521,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <ArrowUpDown className="w-3.5 h-3.5 text-blue-600" />
+              <ArrowUpDown className="w-3.5 h-3.5 text-blue-700" />
               <select
                 value={resourceSort}
                 onChange={(e) => setResourceSort(e.target.value as 'newest' | 'downloads' | 'rating')}
-                className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500"
+                className="px-3 py-1.5 rounded-md bg-white border border-slate-200 text-xs font-semibold text-zinc-950 focus:outline-none focus:border-blue-700"
               >
                 <option value="newest">Newest</option>
                 <option value="downloads">Most Downloaded</option>
@@ -1466,36 +1535,36 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
 
           {selectedResourceIds.size > 0 && (
-            <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-bold text-blue-800">
+            <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-bold text-blue-800 tabular-nums">
                 {selectedResourceIds.size} selected
               </span>
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleBulkResourceAction('feature')}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
+                  className="px-3 py-1.5 rounded-md bg-white border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
                 >
                   Feature
                 </button>
                 <button
                   type="button"
                   onClick={() => handleBulkResourceAction('unfeature')}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                  className="px-3 py-1.5 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   Unfeature
                 </button>
                 <button
                   type="button"
                   onClick={() => handleBulkResourceAction('delete')}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
+                  className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
                 >
                   Delete Selected
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedResourceIds(new Set())}
-                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Clear
                 </button>
@@ -1503,7 +1572,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           )}
 
-          <div className="rounded-2xl glass-panel overflow-hidden">
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden">
             {filteredAdminResources.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 {resources.length === 0
@@ -1513,7 +1582,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs">
                     <tr>
                       <th className="p-4 w-8">
                         <input
@@ -1529,7 +1598,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               setSelectedResourceIds(new Set());
                             }
                           }}
-                          className="rounded border-slate-300 text-blue-600"
+                          className="rounded border-slate-300 text-blue-700"
                         />
                       </th>
                       <th className="p-4">Resource</th>
@@ -1541,7 +1610,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {filteredAdminResources.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                         <td className="p-4">
                           <input
                             type="checkbox"
@@ -1554,37 +1623,42 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 return next;
                               });
                             }}
-                            className="rounded border-slate-300 text-blue-600"
+                            className="rounded border-slate-300 text-blue-700"
                           />
                         </td>
                         <td className="p-4 flex items-center gap-3">
                           {r.thumbnailUrl ? (
-                            <img src={r.thumbnailUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                            <img
+                              src={r.thumbnailUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-10 h-10 rounded-md object-cover border border-slate-200"
+                            />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-                              <Download className="w-4 h-4 text-blue-600" />
+                            <div className="w-10 h-10 rounded-md bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+                              <Download className="w-4 h-4 text-blue-700" />
                             </div>
                           )}
                           <div>
-                            <p className="font-bold text-slate-950">{r.title}</p>
-                            <p className="text-[11px] text-slate-500">{r.fileSize}</p>
+                            <p className="font-bold text-zinc-950">{r.title}</p>
+                            <p className="text-xs text-slate-500">{r.fileSize}</p>
                           </div>
                         </td>
-                        <td className="p-4 uppercase text-[10px] font-bold text-blue-600">
+                        <td className="p-4 text-xs font-semibold text-blue-700">
                           {r.category}
                         </td>
                         <td className="p-4 font-mono text-slate-700">{r.version}</td>
-                        <td className="p-4 font-mono font-bold text-slate-900 tabular-nums">
+                        <td className="p-4 font-mono font-bold text-zinc-950 tabular-nums">
                           {(r.downloadsCount || 0).toLocaleString()}
                         </td>
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => updateResource(r.id, { featured: !r.featured })}
-                              className={`p-1.5 rounded-lg transition ${
+                              className={`p-1.5 rounded-md transition-colors ${
                                 r.featured
                                   ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  : 'bg-slate-100 text-slate-400 hover:text-blue-700'
+                                  : 'bg-slate-100 text-slate-500 hover:text-blue-700'
                               }`}
                               title={r.featured ? 'Remove from featured' : 'Feature on homepage'}
                             >
@@ -1592,14 +1666,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </button>
                             <button
                               onClick={() => handleCloneResourceClick(r)}
-                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-blue-700 hover:bg-blue-50"
+                              className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                               title="Clone / Publish New Version"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleEditResourceClick(r)}
-                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-950 hover:bg-slate-200"
+                              className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:text-zinc-950 hover:bg-slate-200 transition-colors"
                               title="Edit"
                             >
                               <Edit className="w-3.5 h-3.5" />
@@ -1624,13 +1698,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'projects' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-slate-950">Projects Showcase Manager</h2>
+            <h2 className="font-display text-lg font-bold text-zinc-950">Projects Showcase Manager</h2>
             <button
               onClick={() => {
                 if (isAddingProject) resetProjectForm();
                 else setIsAddingProject(true);
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition"
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>{isAddingProject ? 'Close Form' : 'Add Project'}</span>
@@ -1640,7 +1714,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingProject && (
             <form
               onSubmit={handleSaveProject}
-              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-lg bg-white border border-blue-200 space-y-4"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingProjectId ? 'Edit Project' : 'Publish New Project'}
@@ -1716,27 +1790,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   }}
                   onDragLeave={() => setDragTarget((prev) => (prev === 'projectBanner' ? null : prev))}
                   onDrop={(e) => handleDropUpload(e, 'projectBanner')}
-                  className={`p-3 rounded-2xl border transition ${
+                  className={`p-3 rounded-lg border transition-colors ${
                     dragTarget === 'projectBanner'
-                      ? 'border-blue-500 bg-blue-50/70'
-                      : 'border-slate-200 bg-slate-50/60'
+                      ? 'border-blue-700 bg-blue-50'
+                      : 'border-slate-200 bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-semibold text-slate-700">
-                      Banner Image URL <span className="text-[10px] font-normal text-slate-400">(auto-compressed)</span>
+                      Banner Image URL{' '}
+                      <span className="text-xs font-normal text-slate-500">(auto-compressed)</span>
                     </label>
                     {uploadingField === 'projectBanner' ? (
                       <button
                         type="button"
                         onClick={() => uploadAbortRef.current?.abort()}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 tabular-nums"
                       >
                         <X className="w-3 h-3" />
                         <span>Cancel ({uploadStats.percent}%)</span>
                       </button>
                     ) : (
-                      <label className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 cursor-pointer">
+                      <label className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 cursor-pointer">
                         <Upload className="w-3 h-3" />
                         <span>Upload</span>
                         <input
@@ -1754,23 +1829,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <img
                         src={projBannerUrl}
                         alt="Preview"
-                        className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-md object-cover border border-slate-200 shrink-0"
                       />
                     )}
                     <input
                       type="text"
                       value={projBannerUrl}
                       onChange={(e) => setProjBannerUrl(e.target.value)}
-                      placeholder="https://... or upload/drop image"
+                      placeholder="Image URL or upload/drop file"
                       className={inputCls}
                     />
                   </div>
                   {uploadingField === 'projectBanner' && (
-                    <div className="mt-2 w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className="h-full bg-blue-600 transition-all duration-150"
-                        style={{ width: `${Math.max(8, uploadStats.percent)}%` }}
-                      />
+                    <div className="mt-2 space-y-1">
+                      <div className="w-full h-1.5 rounded bg-slate-200 overflow-hidden">
+                        <div
+                          className="h-full bg-blue-700 transition-[width] duration-150"
+                          style={{ width: `${Math.max(8, uploadStats.percent)}%` }}
+                        />
+                      </div>
+                      <p className="text-xs font-mono text-slate-500 tabular-nums">
+                        {uploadStats.percent}% · {uploadStats.eta || 'Processing'}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -1793,7 +1874,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={projGithubUrl}
                     onChange={(e) => setProjGithubUrl(e.target.value)}
-                    placeholder="https://github.com/..."
+                    placeholder="https://github.com/user/repo"
                     className={inputCls}
                   />
                 </div>
@@ -1803,7 +1884,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={projDemoUrl}
                     onChange={(e) => setProjDemoUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="Optional demo URL"
                     className={inputCls}
                   />
                 </div>
@@ -1813,7 +1894,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={projDownloadUrl}
                     onChange={(e) => setProjDownloadUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="Optional build URL"
                     className={inputCls}
                   />
                 </div>
@@ -1825,7 +1906,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   id="proj-featured"
                   checked={projFeatured}
                   onChange={(e) => setProjFeatured(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600"
+                  className="rounded border-slate-300 text-blue-700"
                 />
                 <label htmlFor="proj-featured" className="text-xs text-slate-700 cursor-pointer font-medium">
                   Mark as Featured Project
@@ -1836,13 +1917,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={resetProjectForm}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition"
+                  className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                 >
                   {editingProjectId ? 'Update Project' : 'Publish Project'}
                 </button>
@@ -1852,29 +1933,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-3">
             {projects.length === 0 ? (
-              <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
+              <div className="p-10 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                 No projects published yet.
               </div>
             ) : (
               projects.map((p) => (
                 <div
                   key={p.id}
-                  className="p-5 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                  className="p-5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[10px] font-bold uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
                         {p.category}
                       </span>
-                      <span className="text-[10px] text-slate-500">{p.status}</span>
-                      <span className="text-xs font-bold text-slate-950">{p.title}</span>
+                      <span className="text-xs text-slate-500">{p.status}</span>
+                      <span className="text-xs font-bold text-zinc-950">{p.title}</span>
                     </div>
                     <p className="text-xs text-slate-600 line-clamp-1">{p.tagline}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => updateProject(p.id, { featured: !p.featured })}
-                      className={`p-1.5 rounded-lg ${
+                      className={`p-1.5 rounded-md ${
                         p.featured ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                       }`}
                       title="Toggle featured"
@@ -1883,7 +1964,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </button>
                     <button
                       onClick={() => handleEditProjectClick(p)}
-                      className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-950"
+                      className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:text-zinc-950"
                       title="Edit"
                     >
                       <Edit className="w-3.5 h-3.5" />
@@ -1905,7 +1986,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-950">
+              <h2 className="font-display text-lg font-bold text-zinc-950">
                 Reels &amp; Short Clips Manager ({reels.length})
               </h2>
               <p className="text-xs text-slate-500">
@@ -1919,14 +2000,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="text"
                   value={reelSearch}
                   onChange={(e) => setReelSearch(e.target.value)}
-                  placeholder="Search reels or creators..."
-                  className="pl-8 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                  placeholder="Search reels or creators"
+                  className="pl-8 pr-3 py-2 rounded-md bg-white border border-slate-200 text-xs text-zinc-950 focus:outline-none focus:border-blue-700"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddingReel(!isAddingReel)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{isAddingReel ? 'Close Form' : 'Publish Reel'}</span>
@@ -1934,10 +2015,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentTab('reels')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Reels Studio</span>
+                <span>Open Reels</span>
               </button>
             </div>
           </div>
@@ -1945,7 +2026,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingReel && (
             <form
               onSubmit={handleAdminPublishReel}
-              className="p-5 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-5 rounded-lg bg-white border border-blue-200 space-y-4"
             >
               <h3 className="text-sm font-bold text-blue-700">Quick Publish Reel</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1985,13 +2066,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <button
                         type="button"
                         onClick={() => uploadAbortRef.current?.abort()}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 tabular-nums"
                       >
                         <X className="w-3 h-3" />
                         <span>Cancel ({uploadStats.percent}%)</span>
                       </button>
                     ) : (
-                      <label className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 cursor-pointer">
+                      <label className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 cursor-pointer">
                         <Upload className="w-3 h-3" />
                         <span>Upload Video</span>
                         <input
@@ -2008,17 +2089,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={reelVideoUrl}
                     onChange={(e) => setReelVideoUrl(e.target.value)}
-                    placeholder="https://youtube.com/shorts/... or .mp4"
+                    placeholder="https://youtube.com/shorts/id or clip.mp4"
                     maxLength={1500}
                     required
                     className={inputCls}
                   />
                   {uploadingField === 'reelVideo' && (
-                    <div className="mt-1.5 w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className="h-full bg-blue-600 transition-all duration-150"
-                        style={{ width: `${Math.max(5, uploadStats.percent)}%` }}
-                      />
+                    <div className="mt-1.5 space-y-1">
+                      <div className="w-full h-1.5 rounded bg-slate-200 overflow-hidden">
+                        <div
+                          className="h-full bg-blue-700 transition-[width] duration-150"
+                          style={{ width: `${Math.max(5, uploadStats.percent)}%` }}
+                        />
+                      </div>
+                      <p className="text-xs font-mono text-slate-500 tabular-nums">
+                        {uploadStats.percent}% · {uploadStats.transferredMB} / {uploadStats.totalMB} MB ·{' '}
+                        {uploadStats.eta || 'Uploading'}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -2028,7 +2115,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     type="url"
                     value={reelThumbUrl}
                     onChange={(e) => setReelThumbUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="Optional poster image URL"
                     maxLength={1500}
                     className={inputCls}
                   />
@@ -2042,7 +2129,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={reelCaption}
                   onChange={(e) => setReelCaption(e.target.value)}
                   maxLength={500}
-                  placeholder="Short description..."
+                  placeholder="Short description"
                   className={inputCls}
                 />
               </div>
@@ -2051,14 +2138,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingReel(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploadingField !== null}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-50"
+                  className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   Publish Reel
                 </button>
@@ -2072,10 +2159,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setReelCatFilter(cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                   reelCatFilter === cat
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                    ? 'bg-blue-700 text-white'
+                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                 }`}
               >
                 {cat}
@@ -2084,7 +2171,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
 
           {filteredAdminReels.length === 0 ? (
-            <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
+            <div className="p-10 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
               No reels match your current filter.
             </div>
           ) : (
@@ -2092,24 +2179,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               {filteredAdminReels.map((reel) => (
                 <div
                   key={reel.id}
-                  className="p-4 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                  className="p-4 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                    <div className="w-12 h-14 rounded-md bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                       {reel.thumbnailUrl ? (
-                        <img src={reel.thumbnailUrl} alt={reel.title} className="w-full h-full object-cover" />
+                        <img
+                          src={reel.thumbnailUrl}
+                          alt={reel.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
-                        <Film className="w-5 h-5 text-blue-600" />
+                        <Film className="w-5 h-5 text-blue-700" />
                       )}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                        <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
                           {reel.category}
                         </span>
-                        <span className="text-xs font-bold text-slate-950 truncate">{reel.title}</span>
+                        <span className="text-xs font-bold text-zinc-950 truncate">{reel.title}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className="text-xs text-slate-500 truncate tabular-nums">
                         By {reel.authorName} · {reel.likesCount || 0} likes · {reel.commentsCount || 0} replies · {reel.viewsCount || 0} views
                       </p>
                     </div>
@@ -2131,17 +2223,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-950">
+              <h2 className="font-display text-lg font-bold text-zinc-950">
                 Live Chat Channel Moderation
               </h2>
               <p className="text-xs text-slate-500">
-                Inspect messages across public channels in real time and remove spam instantly.
+                Inspect messages across public channels in real time and remove spam.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setCurrentTab('chat')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors self-start sm:self-auto"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open Live Chat</span>
@@ -2161,10 +2253,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 key={ch.id}
                 type="button"
                 onClick={() => setAdminChatChannel(ch.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                   adminChatChannel === ch.id
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                    ? 'bg-blue-700 text-white'
+                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                 }`}
               >
                 <Hash className="w-3.5 h-3.5" />
@@ -2173,7 +2265,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ))}
           </div>
 
-          <div className="rounded-2xl glass-panel overflow-hidden">
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden">
             {adminChatMessages.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 No messages in #{adminChatChannel} yet.
@@ -2183,20 +2275,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 {adminChatMessages.map((msg) => (
                   <div
                     key={msg.id}
-                    className="p-4 flex items-start justify-between gap-4 hover:bg-slate-50/70 transition"
+                    className="p-4 flex items-start justify-between gap-4 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-start gap-3 min-w-0">
                       <UserAvatar
                         src={msg.senderAvatar}
                         name={msg.senderName}
                         sizeClass="w-8 h-8 text-xs"
-                        className="rounded-lg shrink-0"
+                        className="rounded-md shrink-0"
                       />
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-slate-950">{msg.senderName}</span>
+                          <span className="text-xs font-bold text-zinc-950">{msg.senderName}</span>
                           <RoleBadge role={msg.senderRole} size="xs" />
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="text-xs font-mono text-slate-500 tabular-nums">
                             {new Date(msg.createdAt).toLocaleString()}
                           </span>
                         </div>
@@ -2223,14 +2315,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 type="text"
                 value={adminChatInput}
                 onChange={(e) => setAdminChatInput(e.target.value)}
-                placeholder={`Post to #${adminChatChannel} as ${profile?.displayName || 'Creator'}...`}
+                placeholder={`Post to #${adminChatChannel} as ${profile?.displayName || 'Creator'}`}
                 maxLength={1000}
-                className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                className="flex-1 px-3.5 py-2 rounded-md bg-white border border-slate-200 text-xs text-zinc-950 placeholder-slate-400 focus:outline-none focus:border-blue-700"
               />
               <button
                 type="submit"
                 disabled={!adminChatInput.trim() || sendingAdminChat}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-40"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>
@@ -2244,13 +2336,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'announcements' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-slate-950">Changelogs &amp; Broadcasts</h2>
+            <h2 className="font-display text-lg font-bold text-zinc-950">Changelogs &amp; Broadcasts</h2>
             <button
               onClick={() => {
                 if (isAddingAnnouncement) resetAnnouncementForm();
                 else setIsAddingAnnouncement(true);
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition"
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>{isAddingAnnouncement ? 'Close Form' : 'New Announcement'}</span>
@@ -2260,7 +2352,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {isAddingAnnouncement && (
             <form
               onSubmit={handleSaveAnnouncement}
-              className="p-6 rounded-2xl glass-panel border-blue-200 space-y-4 animate-modal-pop"
+              className="p-6 rounded-lg bg-white border border-blue-200 space-y-4"
             >
               <h3 className="text-sm font-bold text-blue-700">
                 {editingAnnouncementId ? 'Edit Announcement' : 'Publish Announcement'}
@@ -2300,7 +2392,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     value={annExcerpt}
                     onChange={(e) => setAnnExcerpt(e.target.value)}
                     maxLength={300}
-                    placeholder="Brief summary..."
+                    placeholder="Brief summary"
                     className={inputCls}
                   />
                 </div>
@@ -2324,7 +2416,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   id="ann-pinned-check"
                   checked={annPinned}
                   onChange={(e) => setAnnPinned(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600"
+                  className="rounded border-slate-300 text-blue-700"
                 />
                 <label htmlFor="ann-pinned-check" className="text-xs text-slate-700 cursor-pointer font-medium">
                   Pin announcement to top of feed
@@ -2335,13 +2427,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={resetAnnouncementForm}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition"
+                  className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                 >
                   {editingAnnouncementId ? 'Update Announcement' : 'Publish Announcement'}
                 </button>
@@ -2351,30 +2443,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-3">
             {announcements.length === 0 ? (
-              <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
+              <div className="p-10 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                 No announcements published yet.
               </div>
             ) : (
               announcements.map((ann) => (
                 <div
                   key={ann.id}
-                  className="p-5 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                  className="p-5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       {ann.pinned && (
-                        <span className="text-[10px] font-bold bg-blue-50 text-blue-800 px-2 py-0.5 rounded">
+                        <span className="text-xs font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded">
                           Pinned
                         </span>
                       )}
-                      <span className="text-xs font-bold text-slate-950">{ann.title}</span>
+                      <span className="text-xs font-bold text-zinc-950">{ann.title}</span>
                     </div>
                     <p className="text-xs text-slate-600 line-clamp-1">{ann.excerpt}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => updateAnnouncement(ann.id, { pinned: !ann.pinned })}
-                      className={`p-1.5 rounded-lg ${
+                      className={`p-1.5 rounded-md ${
                         ann.pinned ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                       }`}
                       title="Toggle pin"
@@ -2383,7 +2475,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </button>
                     <button
                       onClick={() => handleEditAnnouncementClick(ann)}
-                      className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-950"
+                      className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:text-zinc-950"
                       title="Edit"
                     >
                       <Edit className="w-3.5 h-3.5" />
@@ -2403,11 +2495,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* TAB 4: CATEGORIES */}
       {activeAdminTab === 'categories' && (
         <div className="space-y-6">
-          <h2 className="font-display text-lg font-bold text-slate-950">Custom Resource Categories</h2>
+          <h2 className="font-display text-lg font-bold text-zinc-950">Custom Resource Categories</h2>
 
           <form
             onSubmit={handleAddCategory}
-            className="p-5 rounded-2xl glass-panel grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+            className="p-5 rounded-lg bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Category Name *</label>
@@ -2438,14 +2530,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                placeholder="Short summary..."
+                placeholder="Short summary"
                 maxLength={300}
                 className={inputCls}
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition"
+              className="px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
             >
               Add Category
             </button>
@@ -2453,7 +2545,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           <div className="space-y-2">
             {categories.length === 0 ? (
-              <p className="text-xs text-slate-500 p-6 rounded-2xl glass-panel text-center">
+              <p className="text-xs text-slate-500 p-6 rounded-lg bg-white border border-slate-200 text-center">
                 No custom categories added yet. Built-in categories (Minecraft, Android, PC Software,
                 Source Codes, Tutorials, Dev Tools) are always available.
               </p>
@@ -2461,12 +2553,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               categories.map((c) => (
                 <div
                   key={c.id}
-                  className="p-4 rounded-2xl glass-panel flex items-center justify-between"
+                  className="p-4 rounded-lg bg-white border border-slate-200 flex items-center justify-between"
                 >
                   <div>
-                    <span className="text-xs font-bold text-slate-950">{c.name}</span>
-                    <span className="ml-2 text-[11px] font-mono text-blue-600">/{c.slug}</span>
-                    {c.description && <p className="text-[11px] text-slate-500 mt-0.5">{c.description}</p>}
+                    <span className="text-xs font-bold text-zinc-950">{c.name}</span>
+                    <span className="ml-2 text-xs font-mono text-blue-700">/{c.slug}</span>
+                    {c.description && <p className="text-xs text-slate-500 mt-0.5">{c.description}</p>}
                   </div>
                   {renderDeleteButton(`cat-${c.id}`, async () => {
                     await deleteCategory(c.id);
@@ -2484,7 +2576,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-950">
+              <h2 className="font-display text-lg font-bold text-zinc-950">
                 Ratings &amp; Reviews Moderation ({allReviews.length})
               </h2>
               <p className="text-xs text-slate-600">
@@ -2495,7 +2587,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               type="button"
               onClick={loadAllReviews}
               disabled={loadingReviews}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition self-start sm:self-auto"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors self-start sm:self-auto"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingReviews ? 'animate-spin' : ''}`} />
               <span>Refresh Reviews</span>
@@ -2507,8 +2599,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               type="text"
               value={reviewSearch}
               onChange={(e) => setReviewSearch(e.target.value)}
-              placeholder="Search by user, resource, or review text..."
-              className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500"
+              placeholder="Search by user, resource, or review text"
+              className="flex-1 px-3.5 py-2 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700"
             />
             <div className="flex items-center gap-1.5 overflow-x-auto">
               {(['all', 5, 4, 3, 2, 1] as const).map((val) => (
@@ -2516,10 +2608,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   key={val}
                   type="button"
                   onClick={() => setReviewStarFilter(val)}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-mono font-bold transition-colors whitespace-nowrap tabular-nums ${
                     reviewStarFilter === val
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                      ? 'bg-blue-700 text-white'
+                      : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                   }`}
                 >
                   {val === 'all' ? (
@@ -2538,7 +2630,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {loadingReviews ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                <div key={i} className="h-24 rounded-lg bg-slate-100 border border-slate-200" />
               ))}
             </div>
           ) : (() => {
@@ -2555,7 +2647,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
             if (filteredReviews.length === 0) {
               return (
-                <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
+                <div className="p-10 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                   {allReviews.length === 0
                     ? 'No community resource reviews have been submitted yet.'
                     : 'No reviews match your current search or star filter.'}
@@ -2568,18 +2660,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 {filteredReviews.map((rev) => (
                   <div
                     key={`${rev.resourceId}-${rev.userId}`}
-                    className="p-4 sm:p-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                    className="p-4 sm:p-5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
                   >
                     <div className="flex items-start gap-3 flex-1">
                       <UserAvatar
                         src={rev.userAvatar}
                         name={rev.userName}
                         sizeClass="w-9 h-9 text-xs"
-                        className="rounded-xl shrink-0"
+                        className="rounded-md shrink-0"
                       />
                       <div className="space-y-1.5 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-slate-950">{rev.userName}</span>
+                          <span className="text-xs font-bold text-zinc-950">{rev.userName}</span>
                           <span className="text-slate-300">·</span>
                           <span className="text-xs font-semibold text-blue-700">
                             {rev.resourceTitle}
@@ -2598,9 +2690,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             {rev.review}
                           </p>
                         ) : (
-                          <p className="text-[11px] text-slate-400 italic">Star rating only (no written review)</p>
+                          <p className="text-xs text-slate-500 italic">Star rating only (no written review)</p>
                         )}
-                        <p className="text-[10px] font-mono text-slate-400">
+                        <p className="text-xs font-mono text-slate-500 tabular-nums">
                           Submitted {new Date(rev.createdAt).toLocaleString()} · User ID: {rev.userId}
                         </p>
                       </div>
@@ -2630,7 +2722,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="space-y-8">
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-slate-950">
+              <h2 className="font-display text-lg font-bold text-zinc-950">
                 Reported Content Queue ({reportsList.length})
               </h2>
               <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -2639,10 +2731,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     key={st}
                     type="button"
                     onClick={() => setReportStatusFilter(st)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-colors whitespace-nowrap ${
                       reportStatusFilter === st
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                        ? 'bg-blue-700 text-white'
+                        : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                     }`}
                   >
                     {st}
@@ -2651,142 +2743,142 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
             </div>
             {reportsList.filter((r) => reportStatusFilter === 'all' || r.status === reportStatusFilter).length === 0 ? (
-              <div className="p-8 text-center rounded-2xl glass-panel text-xs text-slate-500">
+              <div className="p-8 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                 No reports match this status.
               </div>
             ) : (
               reportsList
                 .filter((r) => reportStatusFilter === 'all' || r.status === reportStatusFilter)
                 .map((rep) => {
-                const isReviewReport = rep.targetType === 'review' && rep.targetId.includes(':');
-                const [repResId, repUserId] = isReviewReport ? rep.targetId.split(':') : ['', ''];
-                return (
-                  <div
-                    key={rep.id}
-                    className="p-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200">
-                          {rep.targetType}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            rep.status === 'pending'
-                              ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                              : rep.status === 'resolved'
-                              ? 'bg-zinc-950 text-white border border-zinc-950'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {rep.status}
-                        </span>
-                        <span className="text-xs font-bold text-slate-950">{rep.reason}</span>
+                  const isReviewReport = rep.targetType === 'review' && rep.targetId.includes(':');
+                  const [repResId, repUserId] = isReviewReport ? rep.targetId.split(':') : ['', ''];
+                  return (
+                    <div
+                      key={rep.id}
+                      className="p-5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold capitalize bg-rose-50 text-rose-700 border border-rose-200">
+                            {rep.targetType}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-xs font-semibold capitalize ${
+                              rep.status === 'pending'
+                                ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                : rep.status === 'resolved'
+                                ? 'bg-zinc-950 text-white border border-zinc-950'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {rep.status}
+                          </span>
+                          <span className="text-xs font-bold text-zinc-950">{rep.reason}</span>
+                        </div>
+                        <p className="text-xs text-slate-500 font-mono">
+                          Target ID: {rep.targetId} · Reporter: {rep.reporterId}
+                        </p>
+                        {rep.details && <p className="text-xs text-slate-700">{rep.details}</p>}
                       </div>
-                      <p className="text-[11px] text-slate-500 font-mono">
-                        Target ID: {rep.targetId} · Reporter: {rep.reporterId}
-                      </p>
-                      {rep.details && <p className="text-xs text-slate-700">{rep.details}</p>}
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                      {isReviewReport && repResId && repUserId && (
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        {isReviewReport && repResId && repUserId && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await deleteResourceRating(repResId, repUserId);
+                                await updateReportStatus(rep.id, 'resolved');
+                                setAllReviews((prev) =>
+                                  prev.filter(
+                                    (item) => !(item.resourceId === repResId && item.userId === repUserId)
+                                  )
+                                );
+                                showToast('Flagged review deleted and report resolved.', 'success');
+                              } catch {
+                                showToast('Could not remove review (it may already be deleted).', 'info');
+                              }
+                            }}
+                            className="px-2.5 py-1.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors"
+                          >
+                            Remove Review
+                          </button>
+                        )}
+                        {rep.targetType === 'reel' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await deleteReel(rep.targetId);
+                                await updateReportStatus(rep.id, 'resolved');
+                                showToast('Flagged reel deleted and report resolved.', 'success');
+                              } catch {
+                                showToast('Could not remove reel (it may already be deleted).', 'info');
+                              }
+                            }}
+                            className="px-2.5 py-1.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors"
+                          >
+                            Remove Reel
+                          </button>
+                        )}
                         <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await deleteResourceRating(repResId, repUserId);
-                              await updateReportStatus(rep.id, 'resolved');
-                              setAllReviews((prev) =>
-                                prev.filter(
-                                  (item) => !(item.resourceId === repResId && item.userId === repUserId)
-                                )
-                              );
-                              showToast('Flagged review deleted and report resolved.', 'success');
-                            } catch {
-                              showToast('Could not remove review (it may already be deleted).', 'info');
-                            }
-                          }}
-                          className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition"
+                          onClick={() => updateReportStatus(rep.id, 'resolved')}
+                          className="p-1.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100"
+                          title="Mark resolved"
                         >
-                          Remove Review
+                          <CheckCircle2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                      {rep.targetType === 'reel' && (
                         <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await deleteReel(rep.targetId);
-                              await updateReportStatus(rep.id, 'resolved');
-                              showToast('Flagged reel deleted and report resolved.', 'success');
-                            } catch {
-                              showToast('Could not remove reel (it may already be deleted).', 'info');
-                            }
-                          }}
-                          className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition"
+                          onClick={() => updateReportStatus(rep.id, 'dismissed')}
+                          className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          title="Dismiss"
                         >
-                          Remove Reel
+                          <XCircle className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                      <button
-                        onClick={() => updateReportStatus(rep.id, 'resolved')}
-                        className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
-                        title="Mark resolved"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => updateReportStatus(rep.id, 'dismissed')}
-                        className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        title="Dismiss"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                      </button>
-                      {renderDeleteButton(`rep-${rep.id}`, async () => {
-                        await deleteReport(rep.id);
-                        showToast('Report removed.', 'info');
-                      })}
+                        {renderDeleteButton(`rep-${rep.id}`, async () => {
+                          await deleteReport(rep.id);
+                          showToast('Report removed.', 'info');
+                        })}
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })
             )}
           </div>
 
           <div className="space-y-3">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               Forum Threads &amp; Comments ({discussions.length})
             </h2>
             {discussions.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl glass-panel text-xs text-slate-500">
+              <div className="p-8 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                 No forum discussions posted yet.
               </div>
             ) : (
               discussions.map((disc) => (
                 <div
                   key={disc.id}
-                  className="p-5 rounded-2xl glass-panel space-y-3"
+                  className="p-5 rounded-lg bg-white border border-slate-200 space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                        <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
                           {disc.category}
                         </span>
                         {disc.pinned && (
-                          <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
+                          <span className="text-xs font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                             Pinned
                           </span>
                         )}
                         {disc.locked && (
-                          <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
+                          <span className="text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
                             Locked
                           </span>
                         )}
-                        <span className="text-xs font-bold text-slate-950">{disc.title}</span>
+                        <span className="text-xs font-bold text-zinc-950">{disc.title}</span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 tabular-nums">
                         Author: {disc.authorName} ({disc.authorRole}) · {disc.repliesCount || 0} replies · {disc.likesCount || 0} likes
                       </p>
                     </div>
@@ -2798,14 +2890,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             inspectingDiscussionId === disc.id ? null : disc.id
                           )
                         }
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-700 font-semibold"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-xs text-slate-700 font-semibold"
                       >
-                        <Eye className="w-3.5 h-3.5 text-blue-600" />
+                        <Eye className="w-3.5 h-3.5 text-blue-700" />
                         <span>Comments</span>
                       </button>
                       <button
                         onClick={() => updateDiscussion(disc.id, { pinned: !disc.pinned })}
-                        className={`p-1.5 rounded-lg ${
+                        className={`p-1.5 rounded-md ${
                           disc.pinned ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'
                         }`}
                         title="Pin/Unpin"
@@ -2814,7 +2906,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       </button>
                       <button
                         onClick={() => updateDiscussion(disc.id, { locked: !disc.locked })}
-                        className={`p-1.5 rounded-lg ${
+                        className={`p-1.5 rounded-md ${
                           disc.locked ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-400'
                         }`}
                         title="Lock/Unlock"
@@ -2829,20 +2921,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
 
                   {inspectingDiscussionId === disc.id && (
-                    <div className="pt-3 border-t border-slate-100 space-y-2">
-                      <p className="text-[11px] font-bold uppercase text-slate-500">
+                    <div className="pt-3 border-t border-slate-200 space-y-2">
+                      <p className="text-xs font-semibold text-slate-600">
                         Replies ({inspectedComments.length})
                       </p>
                       {inspectedComments.length === 0 ? (
-                        <p className="text-xs text-slate-400">No replies in this thread.</p>
+                        <p className="text-xs text-slate-500">No replies in this thread.</p>
                       ) : (
                         inspectedComments.map((c) => (
                           <div
                             key={c.id}
-                            className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3"
+                            className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-start justify-between gap-3"
                           >
                             <div>
-                              <span className="text-xs font-bold text-slate-950">{c.authorName}</span>
+                              <span className="text-xs font-bold text-zinc-950">{c.authorName}</span>
                               <p className="text-xs text-slate-700 mt-0.5">{c.content}</p>
                             </div>
                             {renderDeleteButton(`cmt-${c.id}`, async () => {
@@ -2860,12 +2952,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
 
           <div className="space-y-3">
-            <h2 className="font-display text-lg font-bold text-slate-950 flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold text-zinc-950 flex items-center gap-2">
               <Film className="w-4 h-4 text-blue-700" />
               <span>Published Reels ({reels.length})</span>
             </h2>
             {reels.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl glass-panel text-xs text-slate-500">
+              <div className="p-8 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
                 No community reels published yet.
               </div>
             ) : (
@@ -2873,16 +2965,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 {reels.map((reel) => (
                   <div
                     key={reel.id}
-                    className="p-4 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                    className="p-4 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
+                        <span className="text-xs font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                           {reel.category}
                         </span>
-                        <span className="text-xs font-bold text-slate-950 truncate">{reel.title}</span>
+                        <span className="text-xs font-bold text-zinc-950 truncate">{reel.title}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500 tabular-nums">
                         Creator: {reel.authorName} · {reel.likesCount || 0} likes · {reel.commentsCount || 0} comments · {reel.viewsCount || 0} views
                       </p>
                     </div>
@@ -2902,7 +2994,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'feedback' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               Contact &amp; Feedback Inbox ({feedbackList.length})
             </h2>
             <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -2911,10 +3003,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   key={st}
                   type="button"
                   onClick={() => setFeedbackStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-colors whitespace-nowrap ${
                     feedbackStatusFilter === st
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                      ? 'bg-blue-700 text-white'
+                      : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                   }`}
                 >
                   {st}
@@ -2923,76 +3015,76 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           </div>
           {feedbackList.filter((fb) => feedbackStatusFilter === 'all' || fb.status === feedbackStatusFilter).length === 0 ? (
-            <div className="p-10 text-center rounded-2xl glass-panel text-xs text-slate-500">
+            <div className="p-10 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
               No messages match this status filter.
             </div>
           ) : (
             feedbackList
               .filter((fb) => feedbackStatusFilter === 'all' || fb.status === feedbackStatusFilter)
               .map((fb) => (
-              <div
-                key={fb.id}
-                className="p-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-start justify-between gap-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        fb.status === 'new'
-                          ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                          : fb.status === 'resolved'
-                          ? 'bg-zinc-950 text-white border border-zinc-950'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {fb.status}
-                    </span>
-                    <span className="text-sm font-bold text-slate-950">{fb.subject}</span>
+                <div
+                  key={fb.id}
+                  className="p-5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 rounded text-xs font-semibold capitalize ${
+                          fb.status === 'new'
+                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                            : fb.status === 'resolved'
+                            ? 'bg-zinc-950 text-white border border-zinc-950'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {fb.status}
+                      </span>
+                      <span className="text-sm font-bold text-zinc-950">{fb.subject}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      From <strong className="text-zinc-950">{fb.name}</strong> ({fb.email}) ·{' '}
+                      <span className="tabular-nums">{new Date(fb.createdAt).toLocaleString()}</span>
+                    </p>
+                    <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line pt-1">
+                      {fb.message}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    From <strong className="text-slate-900">{fb.name}</strong> ({fb.email}) ·{' '}
-                    {new Date(fb.createdAt).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line pt-1">
-                    {fb.message}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(fb.email);
-                      showToast(`Copied ${fb.email}`, 'info');
-                    }}
-                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition"
-                    title="Copy email"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  {fb.id && (
-                    <>
-                      <button
-                        onClick={() => updateFeedbackStatus(fb.id!, 'reviewed')}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700"
-                      >
-                        Mark Reviewed
-                      </button>
-                      <button
-                        onClick={() => updateFeedbackStatus(fb.id!, 'resolved')}
-                        className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-semibold text-blue-700"
-                      >
-                        Resolve
-                      </button>
-                      {renderDeleteButton(`fb-${fb.id}`, async () => {
-                        await deleteFeedback(fb.id!);
-                        showToast('Message deleted.', 'info');
-                      })}
-                    </>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(fb.email);
+                        showToast(`Copied ${fb.email}`, 'info');
+                      }}
+                      className="p-1.5 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition-colors"
+                      title="Copy email"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    {fb.id && (
+                      <>
+                        <button
+                          onClick={() => updateFeedbackStatus(fb.id!, 'reviewed')}
+                          className="px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+                        >
+                          Mark Reviewed
+                        </button>
+                        <button
+                          onClick={() => updateFeedbackStatus(fb.id!, 'resolved')}
+                          className="px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700"
+                        >
+                          Resolve
+                        </button>
+                        {renderDeleteButton(`fb-${fb.id}`, async () => {
+                          await deleteFeedback(fb.id!);
+                          showToast('Message deleted.', 'info');
+                        })}
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))
           )}
         </div>
       )}
@@ -3001,7 +3093,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'users' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               Registered Users ({usersList.length})
             </h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -3011,14 +3103,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="text"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name, email, or role..."
-                  className="w-full sm:w-64 pl-8 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500"
+                  placeholder="Search name, email, or role"
+                  className="w-full sm:w-64 pl-8 pr-3.5 py-2 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs focus:outline-none focus:border-blue-700"
                 />
               </div>
               <button
                 type="button"
                 onClick={exportUsersCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-700 hover:text-blue-700 text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-blue-700 text-xs font-semibold transition-colors"
               >
                 <FileDown className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -3032,10 +3124,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 key={roleOpt}
                 type="button"
                 onClick={() => setUserRoleFilter(roleOpt)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                   userRoleFilter === roleOpt
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200'
+                    ? 'bg-blue-700 text-white'
+                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
                 }`}
               >
                 {roleOpt === 'all' ? 'All Roles' : roleOpt}
@@ -3043,13 +3135,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ))}
           </div>
 
-          <div className="rounded-2xl glass-panel overflow-hidden">
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden">
             {filteredUsers.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">No users found.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs">
                     <tr>
                       <th className="p-4">User</th>
                       <th className="p-4">Email</th>
@@ -3062,19 +3154,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     {filteredUsers.map((u) => {
                       const isMasterCreator = u.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
                       return (
-                        <tr key={u.uid} className="hover:bg-slate-50/70">
+                        <tr key={u.uid} className="hover:bg-slate-50">
                           <td className="p-4 flex items-center gap-3">
                             <UserAvatar
                               src={u.photoURL}
                               name={u.displayName}
                               sizeClass="w-8 h-8 text-xs"
-                              className="rounded-lg"
+                              className="rounded-md"
                             />
-                            <span className="font-bold text-slate-950">{u.displayName}</span>
+                            <span className="font-bold text-zinc-950">{u.displayName}</span>
                           </td>
-                          <td className="p-4 text-slate-500 font-mono text-[11px]">{u.email}</td>
-                          <td className="p-4 font-mono text-slate-800">{u.downloadsCount || 0}</td>
-                          <td className="p-4 text-slate-500">
+                          <td className="p-4 text-slate-500 font-mono text-xs">{u.email}</td>
+                          <td className="p-4 font-mono text-zinc-950 tabular-nums">{u.downloadsCount || 0}</td>
+                          <td className="p-4 text-slate-500 tabular-nums">
                             {new Date(u.joinedAt).toLocaleDateString()}
                           </td>
                           <td className="p-4 text-right">
@@ -3090,7 +3182,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                     await updateUserRole(u.uid, nextRole);
                                     showToast(`Updated ${u.displayName}'s role to ${nextRole}.`, 'success');
                                   }}
-                                  className="bg-slate-50 border border-slate-200 text-slate-900 text-xs rounded-lg px-2 py-1 font-semibold focus:outline-none focus:border-blue-500"
+                                  className="bg-slate-50 border border-slate-200 text-zinc-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:border-blue-700"
                                 >
                                   <option value="Member">Member</option>
                                   <option value="VIP">VIP</option>
@@ -3115,34 +3207,34 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {activeAdminTab === 'analytics' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 tabular-nums">
-            <div className="p-5 rounded-2xl glass-panel">
-              <span className="text-xs text-slate-500 font-bold uppercase">Total Visits</span>
-              <div className="font-display text-3xl font-black text-zinc-950 font-mono mt-2">
+            <div className="p-5 rounded-lg bg-white border border-slate-200">
+              <span className="text-xs text-slate-600 font-semibold">Total Visits</span>
+              <div className="font-display text-3xl font-bold text-zinc-950 font-mono mt-2">
                 {siteVisits.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-2xl glass-panel">
-              <span className="text-xs text-slate-500 font-bold uppercase">Total Downloads</span>
-              <div className="font-display text-3xl font-black text-blue-700 font-mono mt-2">
+            <div className="p-5 rounded-lg bg-white border border-slate-200">
+              <span className="text-xs text-slate-600 font-semibold">Total Downloads</span>
+              <div className="font-display text-3xl font-bold text-blue-700 font-mono mt-2">
                 {totalDownloads.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-2xl glass-panel">
-              <span className="text-xs text-slate-500 font-bold uppercase">Registered Users</span>
-              <div className="font-display text-3xl font-black text-zinc-950 font-mono mt-2">
+            <div className="p-5 rounded-lg bg-white border border-slate-200">
+              <span className="text-xs text-slate-600 font-semibold">Registered Users</span>
+              <div className="font-display text-3xl font-bold text-zinc-950 font-mono mt-2">
                 {usersList.length.toLocaleString()}
               </div>
             </div>
-            <div className="p-5 rounded-2xl glass-panel">
-              <span className="text-xs text-slate-500 font-bold uppercase">Forum Threads</span>
-              <div className="font-display text-3xl font-black text-blue-700 font-mono mt-2">
+            <div className="p-5 rounded-lg bg-white border border-slate-200">
+              <span className="text-xs text-slate-600 font-semibold">Forum Threads</span>
+              <div className="font-display text-3xl font-bold text-blue-700 font-mono mt-2">
                 {discussions.length.toLocaleString()}
               </div>
             </div>
           </div>
 
-          <div className="p-6 rounded-2xl glass-panel space-y-4">
-            <h3 className="font-display text-sm font-bold text-slate-950">Top Downloaded Resources</h3>
+          <div className="p-6 rounded-lg bg-white border border-slate-200 space-y-4">
+            <h3 className="font-display text-sm font-bold text-zinc-950">Top Downloaded Resources</h3>
             {topResources.length === 0 ? (
               <p className="text-xs text-slate-500">No resources published yet.</p>
             ) : (
@@ -3152,14 +3244,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   return (
                     <div key={r.id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-950">{r.title}</span>
+                        <span className="font-semibold text-zinc-950">{r.title}</span>
                         <span className="font-mono font-semibold text-blue-700 tabular-nums">
                           {(r.downloadsCount || 0).toLocaleString()} downloads
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="w-full h-2 rounded bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-blue-700"
+                          className="h-full rounded bg-blue-700"
                           style={{ width: `${Math.max(4, pct)}%` }}
                         />
                       </div>
@@ -3172,8 +3264,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           {/* Category Breakdown & Top Starred Projects */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="p-6 rounded-2xl glass-panel space-y-4">
-              <h3 className="font-display text-sm font-bold text-slate-950">
+            <div className="p-6 rounded-lg bg-white border border-slate-200 space-y-4">
+              <h3 className="font-display text-sm font-bold text-zinc-950">
                 Downloads by Category
               </h3>
               {resources.length === 0 ? (
@@ -3195,7 +3287,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         key={cat}
                         className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-b-0"
                       >
-                        <span className="font-bold uppercase text-slate-800">{cat}</span>
+                        <span className="font-semibold text-zinc-950">{cat}</span>
                         <span className="font-mono text-slate-600 tabular-nums">
                           {stat.count} builds · <strong className="text-blue-700">{stat.downloads.toLocaleString()}</strong> dl
                         </span>
@@ -3205,8 +3297,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               )}
             </div>
 
-            <div className="p-6 rounded-2xl glass-panel space-y-4">
-              <h3 className="font-display text-sm font-bold text-slate-950">
+            <div className="p-6 rounded-lg bg-white border border-slate-200 space-y-4">
+              <h3 className="font-display text-sm font-bold text-zinc-950">
                 Top Starred Projects
               </h3>
               {projects.length === 0 ? (
@@ -3222,8 +3314,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-b-0"
                       >
                         <div className="min-w-0 pr-3">
-                          <p className="font-bold text-slate-900 truncate">{p.title}</p>
-                          <p className="text-[11px] text-slate-500">{p.category} · {p.status}</p>
+                          <p className="font-bold text-zinc-950 truncate">{p.title}</p>
+                          <p className="text-xs text-slate-500">{p.category} · {p.status}</p>
                         </div>
                         <span className="inline-flex items-center gap-1 font-mono font-bold text-blue-700 tabular-nums shrink-0">
                           <Star className="w-3.5 h-3.5 fill-current" />

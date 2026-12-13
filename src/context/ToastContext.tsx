@@ -37,15 +37,15 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto animate-modal-pop flex items-center justify-between gap-3 p-3.5 rounded-xl border shadow-lg bg-white text-zinc-950 ${
+            className={`pointer-events-auto animate-modal-pop flex items-center justify-between gap-3 p-3.5 rounded-lg border shadow-md bg-white text-zinc-950 ${
               toast.type === 'success'
-                ? 'border-blue-600'
+                ? 'border-blue-700'
                 : toast.type === 'error'
                 ? 'border-rose-300'
                 : 'border-zinc-900'
             }`}
           >
-            <div className="flex items-center gap-2.5 text-sm font-semibold">
+            <div className="flex items-center gap-2.5 text-sm font-medium">
               {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-blue-700 shrink-0" />}
               {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
               {toast.type === 'info' && <Info className="w-4 h-4 text-zinc-950 shrink-0" />}
@@ -53,7 +53,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             </div>
             <button
               onClick={() => removeToast(toast.id)}
-              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-zinc-950 transition"
+              className="p-1.5 rounded-md hover:bg-slate-100 text-slate-400 hover:text-zinc-950 transition-colors"
               aria-label="Close notification"
             >
               <X className="w-3.5 h-3.5" />

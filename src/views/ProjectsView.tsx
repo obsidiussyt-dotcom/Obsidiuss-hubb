@@ -1,23 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FolderGit2,
   ExternalLink,
   Github,
-  Star,
   Download,
-  Plus,
+  Star,
   Users,
   Mail,
+  Plus,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
 import type { NavigateOptions } from '../App';
 
 interface ProjectsViewProps {
   setCurrentTab: (tab: string) => void;
   onNavigate?: (tab: string, options?: NavigateOptions) => void;
-  openAuth?: () => void;
+  openAuth: () => void;
 }
 
 export const ProjectsView: React.FC<ProjectsViewProps> = ({
@@ -25,21 +24,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   onNavigate,
   openAuth,
 }) => {
-  const { projects, loading, starredProjectIds, toggleProjectStar } = useData();
-  const { profile, isAdmin } = useAuth();
-  const { showToast } = useToast();
+  const { projects, loading, toggleProjectStar, starredProjectIds } = useData();
+  const { user, isAdmin } = useAuth();
 
   const handleStarClick = async (projectId: string) => {
-    if (!profile) {
-      showToast('Sign in to star projects.', 'info');
-      openAuth?.();
+    if (!user) {
+      openAuth();
       return;
     }
     try {
-      const starred = await toggleProjectStar(projectId);
-      showToast(starred ? 'Project starred!' : 'Star removed.', 'info');
+      await toggleProjectStar(projectId);
     } catch {
-      showToast('Could not update star.', 'error');
+      // ignore
     }
   };
 
@@ -53,32 +49,32 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12 animate-fade-up">
       {/* Portfolio Header */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-blue-600">
-          <FolderGit2 className="w-4 h-4 text-blue-600" />
-          <span>Selected Works &amp; Engineering Builds · Obsidiuss</span>
+        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-700">
+          <FolderGit2 className="w-4 h-4 text-blue-700" />
+          <span>Projects</span>
         </div>
-        <h1 className="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
           Engineering Projects &amp; Systems
         </h1>
-        <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
-          Explore published client builds, utilities, and open-source systems engineered by Obsidiuss.
+        <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
+          Standalone client builds, native Android utilities, and open source applications developed by Obsidiuss.
         </p>
       </div>
 
       {/* Published Projects */}
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-500 uppercase tracking-wider">
+          <div className="text-xs font-mono text-slate-500 tabular-nums">
             <span>Published Projects ({projects.length})</span>
           </div>
 
           {isAdmin && (
             <button
               onClick={() => setCurrentTab('admin')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Project in Admin</span>
+              <span>Add Project</span>
             </button>
           )}
         </div>
@@ -88,25 +84,25 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             {[1, 2].map((i) => (
               <div
                 key={i}
-                className="h-80 rounded-3xl bg-white border border-slate-200 animate-pulse"
+                className="h-72 rounded-lg bg-slate-50 border border-slate-200"
               />
             ))}
           </div>
         ) : sortedProjects.length === 0 ? (
-          <div className="p-12 text-center rounded-3xl glass-panel space-y-3">
-            <FolderGit2 className="w-10 h-10 text-slate-400 mx-auto" />
-            <p className="text-base font-bold text-slate-950">No Projects Published Yet</p>
+          <div className="p-12 text-center rounded-lg border border-slate-200 bg-white space-y-3">
+            <FolderGit2 className="w-8 h-8 text-slate-400 mx-auto" />
+            <p className="text-sm font-semibold text-zinc-950">No projects published yet</p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               {isAdmin
-                ? 'Use the Admin Panel to add your real software projects, repositories, and builds.'
-                : 'Projects and open-source repositories will appear here once published by Obsidiuss.'}
+                ? 'Use the Admin Panel to publish software projects and repository links.'
+                : 'Projects will appear here once published by Obsidiuss.'}
             </p>
             <button
               onClick={() => (onNavigate ?? setCurrentTab)('resources')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Browse Release Downloads</span>
+              <span>Browse Downloads</span>
             </button>
           </div>
         ) : (
@@ -116,57 +112,56 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               return (
                 <div
                   key={proj.id}
-                  className="group rounded-3xl glass-panel glass-panel-hover overflow-hidden flex flex-col justify-between"
+                  className="group rounded-lg border border-slate-200 hover:border-zinc-400 bg-white overflow-hidden flex flex-col justify-between transition-colors"
                 >
                   <div>
-                    <div className="relative h-60 w-full overflow-hidden bg-slate-100">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
                       {proj.bannerUrl ? (
                         <img
                           src={proj.bannerUrl}
                           alt={proj.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-800 flex items-center justify-center">
-                          <FolderGit2 className="w-12 h-12 text-white/60" />
+                        <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
+                          <FolderGit2 className="w-10 h-10 text-blue-600" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/65 via-transparent to-transparent" />
-
-                      <div className="absolute top-4 left-4 flex items-center gap-2">
-                        <div className="px-3 py-1 rounded-xl bg-white/95 backdrop-blur-md text-xs font-mono font-bold text-blue-700 border border-slate-200 shadow-sm">
-                          {proj.category} · {proj.status}
-                        </div>
-                      </div>
 
                       <button
                         onClick={() => handleStarClick(proj.id)}
-                        className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1 rounded-xl backdrop-blur-md text-xs font-mono font-bold border shadow-sm transition tabular-nums ${
+                        className={`absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium border transition-colors tabular-nums ${
                           isStarred
                             ? 'bg-blue-700 text-white border-blue-700'
-                            : 'bg-white/95 text-zinc-900 border-slate-200 hover:bg-blue-50'
+                            : 'bg-zinc-950/80 hover:bg-zinc-950 text-white border-zinc-800'
                         }`}
                         title={isStarred ? 'Remove star' : 'Star this project'}
                       >
-                        <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : 'text-blue-700'}`} />
+                        <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : 'text-blue-400'}`} />
                         <span>{proj.stars || 0}</span>
                       </button>
                     </div>
 
-                    <div className="p-6 sm:p-7 space-y-4">
+                    <div className="p-6 sm:p-7 space-y-3">
                       <div>
-                        <h3 className="font-display text-xl font-black text-zinc-950 group-hover:text-blue-700 transition">
+                        <p className="text-xs font-mono text-blue-700 mb-1">
+                          {proj.category} · {proj.status}
+                        </p>
+                        <h3 className="font-display text-xl font-bold text-zinc-950 group-hover:text-blue-700 transition-colors">
                           {proj.title}
                         </h3>
-                        <p className="text-xs font-semibold text-blue-700 mt-1">{proj.tagline}</p>
+                        {proj.tagline && (
+                          <p className="text-xs font-medium text-slate-700 mt-1">{proj.tagline}</p>
+                        )}
                       </div>
 
-                      <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line line-clamp-3">
                         {proj.description}
                       </p>
 
                       {proj.tags?.length > 0 && (
-                        <div className="pt-2 text-xs font-mono text-slate-500 flex flex-wrap gap-2">
+                        <div className="pt-1 text-xs font-mono text-slate-500 flex flex-wrap gap-2">
                           {proj.tags.map((tag, idx) => (
                             <React.Fragment key={tag}>
                               <span>{tag}</span>
@@ -179,13 +174,13 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   </div>
 
                   <div className="p-6 sm:p-7 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-3">
                       {proj.githubUrl && (
                         <a
                           href={proj.githubUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold transition"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 hover:text-blue-700 transition-colors"
                         >
                           <Github className="w-4 h-4" />
                           <span>Source</span>
@@ -197,10 +192,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                           href={proj.demoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold transition"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 hover:text-blue-700 transition-colors"
                         >
-                          <ExternalLink className="w-4 h-4 text-blue-600" />
-                          <span>Live Demo</span>
+                          <ExternalLink className="w-4 h-4 text-blue-700" />
+                          <span>Demo</span>
                         </a>
                       )}
                     </div>
@@ -210,10 +205,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                         href={proj.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                       >
-                        <Download className="w-4 h-4" />
-                        <span>Get Build</span>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
                       </a>
                     )}
                   </div>
@@ -225,11 +220,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
       </div>
 
       {/* Internal Navigation Links */}
-      <div className="p-6 sm:p-8 rounded-3xl glass-panel flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="p-6 rounded-lg border border-slate-200 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h3 className="text-base font-bold text-slate-950">Direct Engineering Releases &amp; Inquiries</h3>
+          <h3 className="text-sm font-bold text-zinc-950">Related Sections</h3>
           <p className="text-xs text-slate-600">
-            Download production binaries, discuss mod architecture, or send direct inquiries.
+            Download verified software releases, discuss mod architecture, or contact Obsidiuss.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -239,10 +234,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               e.preventDefault();
               (onNavigate ?? setCurrentTab)('resources');
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-blue-600" />
-            <span>Download Packages</span>
+            <Download className="w-3.5 h-3.5 text-blue-700" />
+            <span>Downloads</span>
           </a>
           <a
             href="/community"
@@ -250,10 +245,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               e.preventDefault();
               (onNavigate ?? setCurrentTab)('community');
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
           >
             <Users className="w-3.5 h-3.5 text-blue-700" />
-            <span>Discussions</span>
+            <span>Forum</span>
           </a>
           <a
             href="/contact"
@@ -261,10 +256,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               e.preventDefault();
               (onNavigate ?? setCurrentTab)('contact');
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
           >
             <Mail className="w-3.5 h-3.5" />
-            <span>Inquire / Collaborate</span>
+            <span>Contact</span>
           </a>
         </div>
       </div>

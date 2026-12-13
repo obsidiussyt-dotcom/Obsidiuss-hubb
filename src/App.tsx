@@ -60,68 +60,68 @@ const VALID_TABS = new Set([
 
 const TAB_META: Record<string, { title: string; description: string }> = {
   home: {
-    title: 'OBSIDIUSS – Systems Developer & Creator Portfolio',
+    title: 'OBSIDIUSS HUB: Software & Systems Portfolio',
     description:
-      'Portfolio and engineering platform of Obsidiuss: High-performance Minecraft clients, JVM optimizations, Android utilities, open-source software, and developer tools.',
+      'Verified downloads for Minecraft packages, JVM optimizations, Android utilities, open source software, and developer tools by Obsidiuss.',
   },
   resources: {
     title: 'Software Releases & Downloads | OBSIDIUSS',
     description:
-      'Browse and download Minecraft mods, clients, Android apps, PC software, source code, and developer guides by Obsidiuss.',
+      'Download Minecraft mods, clients, Android apps, PC software, source code, and developer guides by Obsidiuss.',
   },
   projects: {
-    title: 'Selected Works & Engineering Projects | OBSIDIUSS',
+    title: 'Projects | OBSIDIUSS',
     description:
-      'Explore standalone game clients, native Android utilities, and open-source applications engineered by Obsidiuss.',
+      'Standalone game clients, native Android utilities, and open source applications developed by Obsidiuss.',
   },
   reels: {
     title: 'Reels & Dev Clips | OBSIDIUSS',
     description:
-      'Watch short-form engineering demos, client benchmarks, mod previews, and setup walkthroughs from the Obsidiuss community.',
+      'Short developer demos, benchmarks, mod previews, and walkthroughs from Obsidiuss.',
   },
   chat: {
-    title: 'Live Chat Lounge | OBSIDIUSS',
+    title: 'Live Chat | OBSIDIUSS',
     description:
-      'Join real-time OBSIDIUSS community chat channels across Minecraft dev, Android, and help desk.',
+      'Real-time community chat channels across Minecraft development, Android, and technical help.',
   },
   dms: {
     title: 'Direct Messages | OBSIDIUSS',
     description:
-      'Private 1-on-1 real-time messaging between verified OBSIDIUSS HUB members.',
+      'Private real-time messaging between registered OBSIDIUSS HUB members.',
   },
   community: {
-    title: 'Community Discussions | OBSIDIUSS',
+    title: 'Community Forum | OBSIDIUSS',
     description:
-      'Join OBSIDIUSS community discussions, ask for mod setup support, share suggestions, and connect with members.',
+      'Join community discussions, ask for mod setup support, and share feedback with members.',
   },
   announcements: {
-    title: 'Devlogs & Platform Updates | OBSIDIUSS',
+    title: 'Devlogs & Updates | OBSIDIUSS',
     description:
-      'Read technical devlogs, release changelogs, and architecture notes from Obsidiuss.',
+      'Technical devlogs, release notes, and architecture updates from Obsidiuss.',
   },
   about: {
-    title: 'About Obsidiuss – Systems Developer & Modding Architect',
+    title: 'About Obsidiuss: Developer & Maintainer',
     description:
-      'Learn about Obsidiuss, engineering principles, technical disciplines, live platform metrics, and frequently asked questions.',
+      'Learn about Obsidiuss, development principles, verified downloads, and project links.',
   },
   contact: {
-    title: 'Contact & Collaboration | OBSIDIUSS',
+    title: 'Contact | OBSIDIUSS',
     description:
-      'Send direct engineering inquiries, bug reports, feature suggestions, or collaboration requests to Obsidiuss.',
+      'Direct bug reports, feature suggestions, and project inquiries for Obsidiuss.',
   },
   dashboard: {
     title: 'Member Dashboard | OBSIDIUSS',
     description:
-      'Manage your profile, bookmarked resources, download history, and community topics.',
+      'Manage profile settings, bookmarked resources, download history, and forum topics.',
   },
   admin: {
-    title: 'Admin Control Panel | OBSIDIUSS',
-    description: 'Manage resources, projects, announcements, users, categories, and moderation.',
+    title: 'Admin Panel | OBSIDIUSS',
+    description: 'Manage resources, projects, announcements, users, and moderation.',
   },
   signin: {
-    title: 'Sign In & Join | OBSIDIUSS HUB',
+    title: 'Sign In | OBSIDIUSS HUB',
     description:
-      'Access OBSIDIUSS HUB with Google or Email & Password to unlock Direct Messages, Live Chat, Reels, and Downloads.',
+      'Sign in to OBSIDIUSS HUB with Google or Email OTP to use Direct Messages, Live Chat, Reels, and Downloads.',
   },
   '404': {
     title: 'Page Not Found | OBSIDIUSS HUB',
@@ -402,7 +402,7 @@ function MainApp() {
     <div className="min-h-screen bg-white text-zinc-950 flex flex-col selection:bg-blue-700/15 selection:text-blue-900">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-bold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold"
       >
         Skip to main content
       </a>
@@ -541,7 +541,7 @@ function MainApp() {
       {showScrollTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 p-3 rounded-xl bg-white hover:bg-zinc-950 text-zinc-800 hover:text-white border border-slate-200 hover:border-zinc-950 shadow-md transition active:scale-95"
+          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 p-2.5 rounded-md bg-white hover:bg-zinc-950 text-zinc-800 hover:text-white border border-slate-200 hover:border-zinc-950 shadow-sm transition-colors"
           aria-label="Scroll to top"
           title="Back to top"
         >

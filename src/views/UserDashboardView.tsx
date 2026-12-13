@@ -156,16 +156,16 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   if (!activeProfile) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
-        <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto">
-          <UserIcon className="w-8 h-8" />
+        <div className="w-14 h-14 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center mx-auto">
+          <UserIcon className="w-7 h-7" />
         </div>
-        <h2 className="font-display text-2xl font-bold text-slate-950">Sign In to Access Your Profile</h2>
+        <h2 className="font-display text-2xl font-bold text-zinc-950">Sign In to Access Your Profile</h2>
         <p className="text-xs text-slate-600 max-w-sm mx-auto">
           Customize your username, avatar, and bio, and view your bookmarks, download history, comments, and reviews.
         </p>
         <button
           onClick={openAuth}
-          className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition"
+          className="px-6 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors"
         >
           Sign In
         </button>
@@ -205,7 +205,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
     try {
       const dataUrl = await resizeImageToDataUrl(file, 256);
       setPhotoURL(dataUrl);
-      showToast('Profile picture ready! Click "Save Profile" to apply.', 'success');
+      showToast('Profile picture ready. Click Save Profile to apply.', 'success');
     } catch {
       showToast('Could not process image. Try a smaller PNG or JPG.', 'error');
     } finally {
@@ -231,7 +231,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
         youtubeHandle: youtubeHandle.trim(),
       });
       setIsEditing(false);
-      showToast('Profile updated successfully!', 'success');
+      showToast('Profile updated.', 'success');
     } catch {
       showToast('Could not save profile changes.', 'error');
     } finally {
@@ -242,19 +242,19 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 animate-fade-up">
       {/* Profile Overview Card */}
-      <div className="rounded-2xl glass-panel p-6 sm:p-8 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="rounded-lg border border-slate-200 p-6 sm:p-8 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
-          <div className="rounded-xl border-2 border-slate-200 bg-white shrink-0 shadow-sm overflow-hidden">
+          <div className="rounded-lg border border-slate-200 bg-white shrink-0 overflow-hidden">
             <UserAvatar
               src={curProfile.photoURL}
               name={curProfile.displayName}
               sizeClass="w-20 h-20 text-2xl"
-              className="rounded-lg bg-white"
+              className="rounded-md bg-white"
             />
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-zinc-950">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-950">
                 {curProfile.displayName}
               </h1>
               <RoleBadge role={curProfile.role} size="sm" />
@@ -264,7 +264,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
               {curProfile.bio || 'No bio added yet. Click Edit Profile to introduce yourself.'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-1">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1 tabular-nums">
               <span className="flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-blue-700" /> Joined{' '}
                 {new Date(curProfile.joinedAt).toLocaleDateString()}
@@ -289,16 +289,16 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
               setDiscordHandle(curProfile.discordHandle || '');
               setYoutubeHandle(curProfile.youtubeHandle || '');
             }}
-            className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold shadow-sm transition"
+            className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-zinc-900 text-xs font-semibold transition-colors"
           >
-            <Edit3 className="w-4 h-4 text-blue-600" />
+            <Edit3 className="w-4 h-4 text-blue-700" />
             <span>{isEditing ? 'Cancel Edit' : 'Edit Profile'}</span>
           </button>
 
           {isAdmin && (
             <button
               onClick={() => setCurrentTab('admin')}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold transition"
+              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <Shield className="w-4 h-4" />
               <span>Admin Panel</span>
@@ -311,24 +311,24 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
       {isEditing && (
         <form
           onSubmit={handleSaveProfile}
-          className="p-6 sm:p-7 rounded-3xl glass-panel border-blue-200 space-y-5 animate-modal-pop"
+          className="p-6 sm:p-7 rounded-lg bg-white border border-blue-200 space-y-5 animate-modal-pop"
         >
-          <h3 className="font-display text-sm font-bold text-slate-950 flex items-center gap-2">
-            <Edit3 className="w-4 h-4 text-blue-600" />
+          <h3 className="font-display text-sm font-bold text-zinc-950 flex items-center gap-2">
+            <Edit3 className="w-4 h-4 text-blue-700" />
             <span>Customize Your Profile</span>
           </h3>
 
           {/* Avatar Upload Section */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <UserAvatar
               src={photoURL}
               name={displayName || curProfile.displayName}
               sizeClass="w-16 h-16 text-xl"
-              className="rounded-2xl ring-2 ring-blue-200 shrink-0"
+              className="rounded-lg border border-slate-200 shrink-0"
             />
             <div className="flex-1 space-y-2 w-full">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-sm transition">
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold cursor-pointer transition-colors">
                   <Camera className="w-3.5 h-3.5" />
                   <span>{processingAvatar ? 'Processing...' : 'Upload Profile Picture'}</span>
                   <input
@@ -343,7 +343,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhotoURL('')}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-xs font-semibold transition"
+                    className="px-3 py-2 rounded-md bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-xs font-semibold transition-colors"
                   >
                     Remove Photo
                   </button>
@@ -356,9 +356,9 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 placeholder={
                   photoURL.startsWith('data:')
                     ? 'Custom uploaded image selected (or paste an https:// image URL to replace)'
-                    : 'Or paste an https:// avatar image URL...'
+                    : 'Or paste an https:// avatar image URL'
                 }
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700"
               />
             </div>
           </div>
@@ -374,7 +374,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={80}
                 placeholder="Your community username"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:bg-white focus:outline-none focus:border-blue-700"
                 required
               />
             </div>
@@ -386,7 +386,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 onChange={(e) => setDiscordHandle(e.target.value)}
                 maxLength={80}
                 placeholder="@username"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:bg-white focus:outline-none focus:border-blue-700"
               />
             </div>
             <div>
@@ -397,7 +397,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 onChange={(e) => setYoutubeHandle(e.target.value)}
                 maxLength={80}
                 placeholder="@channel"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:bg-white focus:outline-none focus:border-blue-700"
               />
             </div>
           </div>
@@ -405,15 +405,15 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold text-slate-700">Short Bio</label>
-              <span className="text-[10px] font-mono text-slate-400">{bio.length}/600</span>
+              <span className="text-xs font-mono tabular-nums text-slate-400">{bio.length}/600</span>
             </div>
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               rows={3}
               maxLength={600}
-              placeholder="Tell the community a bit about yourself, your setup, or projects..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 resize-none"
+              placeholder="Write a short bio"
+              className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
             />
           </div>
 
@@ -421,14 +421,14 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+              className="px-4 py-2 rounded-md text-xs font-semibold text-slate-500 hover:text-zinc-950"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || processingAvatar}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? 'Saving...' : 'Save Profile'}</span>
@@ -439,38 +439,38 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
 
       {/* Metric Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
-        <div className="p-4 rounded-2xl glass-panel text-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="p-4 rounded-lg border border-slate-200 bg-white text-center">
+          <span className="text-xs text-slate-500 font-medium">
             Saved Bookmarks
           </span>
-          <div className="font-display text-2xl font-black text-zinc-950 font-mono mt-1">
+          <div className="font-display text-2xl font-bold text-zinc-950 font-mono mt-1">
             {curProfile.bookmarks?.length || 0}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl glass-panel text-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="p-4 rounded-lg border border-slate-200 bg-white text-center">
+          <span className="text-xs text-slate-500 font-medium">
             Total Downloads
           </span>
-          <div className="font-display text-2xl font-black text-blue-700 font-mono mt-1">
+          <div className="font-display text-2xl font-bold text-blue-700 font-mono mt-1">
             {curProfile.downloadsCount || 0}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl glass-panel text-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Topics &amp; Comments
+        <div className="p-4 rounded-lg border border-slate-200 bg-white text-center">
+          <span className="text-xs text-slate-500 font-medium">
+            Forum Topics
           </span>
-          <div className="font-display text-2xl font-black text-zinc-950 font-mono mt-1">
+          <div className="font-display text-2xl font-bold text-zinc-950 font-mono mt-1">
             {userDiscussions.length + userComments.length}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl glass-panel text-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="p-4 rounded-lg border border-slate-200 bg-white text-center">
+          <span className="text-xs text-slate-500 font-medium">
             Resource Reviews
           </span>
-          <div className="font-display text-2xl font-black text-blue-700 font-mono mt-1">
+          <div className="font-display text-2xl font-bold text-blue-700 font-mono mt-1">
             {userReviews.length}
           </div>
         </div>
@@ -482,10 +482,10 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
           <div className="flex items-center gap-2 overflow-x-auto">
             <button
               onClick={() => setActiveTab('bookmarks')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 activeTab === 'bookmarks'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 hover:text-zinc-950 hover:bg-slate-100'
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
@@ -494,10 +494,10 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
 
             <button
               onClick={() => setActiveTab('history')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 activeTab === 'history'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 hover:text-zinc-950 hover:bg-slate-100'
               }`}
             >
               <Download className="w-3.5 h-3.5" />
@@ -506,10 +506,10 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
 
             <button
               onClick={() => setActiveTab('posts')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 activeTab === 'posts'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 hover:text-zinc-950 hover:bg-slate-100'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -518,10 +518,10 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
 
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 activeTab === 'reviews'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 hover:text-zinc-950 hover:bg-slate-100'
               }`}
             >
               <Star className="w-3.5 h-3.5" />
@@ -533,7 +533,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
             type="button"
             onClick={loadUserActivity}
             disabled={loadingActivity}
-            className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-900 transition shrink-0"
+            className="p-2 rounded-md bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-zinc-950 transition-colors shrink-0"
             title="Refresh activity"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingActivity ? 'animate-spin' : ''}`} />
@@ -543,15 +543,15 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
         {activeTab === 'bookmarks' && (
           <div>
             {bookmarkedResources.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl glass-panel space-y-3">
+              <div className="p-12 text-center rounded-lg bg-white border border-slate-200 space-y-3">
                 <Bookmark className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="text-sm font-bold text-slate-950">No bookmarked resources</p>
+                <p className="text-sm font-bold text-zinc-950">No bookmarked resources</p>
                 <p className="text-xs text-slate-500">
-                  Save your favorite tools and downloads to find them quickly here.
+                  Save tools and downloads to find them quickly here.
                 </p>
                 <button
                   onClick={() => setCurrentTab('resources')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                 >
                   Browse Resources
                 </button>
@@ -562,19 +562,20 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                   <div
                     key={res.id}
                     onClick={() => onSelectResource(res)}
-                    className="group rounded-3xl glass-panel glass-panel-hover overflow-hidden cursor-pointer flex flex-col justify-between"
+                    className="group rounded-lg bg-white border border-slate-200 hover:border-zinc-400 overflow-hidden cursor-pointer flex flex-col justify-between transition-colors"
                   >
                     <div>
-                      <div className="relative h-36 w-full bg-slate-100 overflow-hidden">
+                      <div className="relative h-36 w-full bg-slate-100 overflow-hidden border-b border-slate-200">
                         {res.thumbnailUrl ? (
                           <img
                             src={res.thumbnailUrl}
                             alt=""
-                            className="w-full h-full object-cover group-hover:scale-105 transition"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-zinc-950 to-blue-800 flex items-center justify-center">
-                            <Download className="w-8 h-8 text-white/60" />
+                          <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
+                            <Download className="w-8 h-8 text-blue-600" />
                           </div>
                         )}
                         <button
@@ -582,14 +583,14 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                             e.stopPropagation();
                             toggleBookmark(res.id);
                           }}
-                          className="absolute top-2 right-2 p-1.5 rounded-full bg-white/95 text-blue-700 shadow-sm"
+                          className="absolute top-2 right-2 p-1.5 rounded-md bg-white text-blue-700 border border-slate-200"
                           title="Remove bookmark"
                         >
                           <Bookmark className="w-3.5 h-3.5 fill-current" />
                         </button>
                       </div>
                       <div className="p-4">
-                        <h4 className="text-sm font-bold text-slate-950 group-hover:text-blue-600 transition truncate">
+                        <h4 className="text-sm font-bold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
                           {res.title}
                         </h4>
                         <p className="text-xs text-slate-600 mt-1 line-clamp-2">
@@ -603,7 +604,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                           e.stopPropagation();
                           onSelectResource(res);
                         }}
-                        className="w-full py-2 rounded-xl bg-slate-100 hover:bg-blue-600 text-xs font-bold text-slate-800 hover:text-white transition flex items-center justify-center gap-1.5"
+                        className="w-full py-2 rounded-md bg-slate-100 hover:bg-blue-700 text-xs font-semibold text-zinc-900 hover:text-white transition-colors flex items-center justify-center gap-1.5"
                       >
                         <Download className="w-3.5 h-3.5" /> Download
                       </button>
@@ -618,15 +619,15 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
         {activeTab === 'history' && (
           <div>
             {combinedDownloadActivity.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl glass-panel space-y-3">
+              <div className="p-12 text-center rounded-lg bg-white border border-slate-200 space-y-3">
                 <Download className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="text-sm font-bold text-slate-950">No download activity yet</p>
+                <p className="text-sm font-bold text-zinc-950">No download activity yet</p>
                 <p className="text-xs text-slate-500">
                   Packages you download while signed in will be logged to your account activity.
                 </p>
                 <button
                   onClick={() => setCurrentTab('resources')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                 >
                   Explore Releases
                 </button>
@@ -639,8 +640,8 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                     <div
                       key={item.resourceId}
                       onClick={() => res && onSelectResource(res)}
-                      className={`p-4 rounded-2xl glass-panel flex items-center justify-between gap-4 ${
-                        res ? 'glass-panel-hover cursor-pointer' : 'opacity-80'
+                      className={`p-4 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4 transition-colors ${
+                        res ? 'hover:border-zinc-400 cursor-pointer' : 'opacity-80'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -648,18 +649,19 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                           <img
                             src={res.thumbnailUrl}
                             alt=""
-                            className="w-10 h-10 rounded-xl object-cover"
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-10 rounded-md object-cover border border-slate-200"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-                            <Download className="w-4 h-4 text-blue-600" />
+                          <div className="w-10 h-10 rounded-md bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+                            <Download className="w-4 h-4 text-blue-700" />
                           </div>
                         )}
                         <div>
-                          <h4 className="text-xs font-bold text-slate-950">
+                          <h4 className="text-xs font-bold text-zinc-950">
                             {res?.title || item.resourceTitle}
                           </h4>
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-mono">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
                             {(res?.version || item.resourceVersion) && (
                               <span>{res?.version || item.resourceVersion}</span>
                             )}
@@ -681,12 +683,12 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                             e.stopPropagation();
                             onSelectResource(res);
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shrink-0"
+                          className="px-3 py-1.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors shrink-0"
                         >
                           Open Package
                         </button>
                       ) : (
-                        <span className="text-[11px] text-slate-400 font-mono">Archived</span>
+                        <span className="text-xs text-slate-400 font-mono">Archived</span>
                       )}
                     </div>
                   );
@@ -699,15 +701,15 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
         {activeTab === 'posts' && (
           <div className="space-y-8">
             <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h3 className="text-xs font-semibold text-slate-600 tabular-nums">
                 Your Forum Topics ({userDiscussions.length})
               </h3>
               {userDiscussions.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl glass-panel space-y-2">
+                <div className="p-8 text-center rounded-lg bg-white border border-slate-200 space-y-2">
                   <p className="text-xs text-slate-500">You have not created any forum topics yet.</p>
                   <button
                     onClick={() => setCurrentTab('community')}
-                    className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                    className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                   >
                     Start a Discussion
                   </button>
@@ -716,7 +718,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 userDiscussions.map((disc) => (
                   <div
                     key={disc.id}
-                    className="p-4 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                    className="p-4 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-4"
                   >
                     <div
                       onClick={() =>
@@ -726,10 +728,10 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                       }
                       className="cursor-pointer flex-1"
                     >
-                      <h4 className="text-xs font-bold text-slate-950 hover:text-blue-600 transition">
+                      <h4 className="text-xs font-bold text-zinc-950 hover:text-blue-700 transition-colors">
                         {disc.title}
                       </h4>
-                      <p className="text-[11px] text-slate-500 font-mono">
+                      <p className="text-xs text-slate-500 font-mono tabular-nums">
                         {disc.category} · {disc.repliesCount || 0} replies · {disc.likesCount || 0} likes
                       </p>
                     </div>
@@ -738,7 +740,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                         await deleteDiscussion(disc.id);
                         showToast('Topic deleted.', 'info');
                       }}
-                      className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition"
+                      className="p-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors"
                       title="Delete topic"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -749,20 +751,20 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h3 className="text-xs font-semibold text-slate-600 tabular-nums">
                 Your Discussion Comments ({userComments.length})
               </h3>
               {loadingActivity ? (
-                <div className="h-20 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                <div className="h-20 rounded-lg bg-slate-50 border border-slate-200" />
               ) : userComments.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl glass-panel text-xs text-slate-500">
+                <div className="p-8 text-center rounded-lg border border-slate-200 bg-white text-xs text-slate-500">
                   No replies or comments posted in discussions yet.
                 </div>
               ) : (
                 userComments.map(({ comment, discussionTitle }) => (
                   <div
                     key={comment.id}
-                    className="p-4 rounded-2xl glass-panel flex items-start justify-between gap-4"
+                    className="p-4 rounded-lg border border-slate-200 bg-white flex items-start justify-between gap-4"
                   >
                     <div
                       onClick={() =>
@@ -772,12 +774,12 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                       }
                       className="cursor-pointer flex-1 space-y-1"
                     >
-                      <div className="flex items-center gap-2 text-[11px] text-blue-600 font-semibold">
+                      <div className="flex items-center gap-2 text-xs text-blue-700 font-semibold">
                         <span>Replied in: {discussionTitle}</span>
                         <ExternalLink className="w-3 h-3" />
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed">{comment.content}</p>
-                      <span className="text-[10px] text-slate-400 font-mono block">
+                      <span className="text-xs text-slate-400 font-mono tabular-nums block">
                         {new Date(comment.createdAt).toLocaleString()}
                       </span>
                     </div>
@@ -789,7 +791,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                         );
                         showToast('Comment deleted.', 'info');
                       }}
-                      className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition shrink-0"
+                      className="p-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors shrink-0"
                       title="Delete comment"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -804,17 +806,17 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
         {activeTab === 'reviews' && (
           <div className="space-y-3">
             {loadingActivity ? (
-              <div className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+              <div className="h-20 rounded-lg bg-slate-50 border border-slate-200" />
             ) : userReviews.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl glass-panel space-y-3">
+              <div className="p-12 text-center rounded-lg border border-slate-200 bg-white space-y-3">
                 <Star className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="text-sm font-bold text-slate-950">No resource reviews yet</p>
+                <p className="text-sm font-semibold text-zinc-950">No resource reviews yet</p>
                 <p className="text-xs text-slate-500">
                   Open any resource and visit the Ratings tab to submit a star rating and review.
                 </p>
                 <button
                   onClick={() => setCurrentTab('resources')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                 >
                   Browse Resources
                 </button>
@@ -825,14 +827,14 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                 return (
                   <div
                     key={`${rev.resourceId}-${rev.userId}`}
-                    className="p-4 rounded-2xl glass-panel flex items-start justify-between gap-4"
+                    className="p-4 rounded-lg bg-white border border-slate-200 flex items-start justify-between gap-4"
                   >
                     <div
                       onClick={() => res && onSelectResource(res)}
                       className={`flex-1 space-y-1.5 ${res ? 'cursor-pointer' : ''}`}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-slate-950 hover:text-blue-600 transition">
+                        <span className="text-xs font-bold text-zinc-950 hover:text-blue-700 transition-colors">
                           {rev.resourceTitle}
                         </span>
                         <div className="flex items-center gap-0.5 text-blue-700">
@@ -847,9 +849,9 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                       {rev.review ? (
                         <p className="text-xs text-slate-700 leading-relaxed">{rev.review}</p>
                       ) : (
-                        <p className="text-[11px] text-slate-400 italic">Star rating only (no text)</p>
+                        <p className="text-xs text-slate-400 italic">Star rating only (no text)</p>
                       )}
-                      <span className="text-[10px] text-slate-400 font-mono block">
+                      <span className="text-xs text-slate-400 font-mono tabular-nums block">
                         Submitted {new Date(rev.createdAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -861,7 +863,7 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
                         );
                         showToast('Review deleted.', 'info');
                       }}
-                      className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition shrink-0"
+                      className="p-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors shrink-0"
                       title="Delete review"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

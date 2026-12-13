@@ -306,7 +306,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 photoURL: currentUser.photoURL || '',
                 role: isMainAdmin ? 'Creator' : 'Member',
                 bio: isMainAdmin
-                  ? 'Owner & Creator of OBSIDIUSS HUB — Obsidiuss.'
+                  ? 'Owner and Creator of OBSIDIUSS HUB: Obsidiuss.'
                   : '',
                 discordHandle: '',
                 youtubeHandle: isMainAdmin ? '@obsidiuss' : '',

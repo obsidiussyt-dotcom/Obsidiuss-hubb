@@ -116,7 +116,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     try {
       await addComment(selectedDiscussion.id, newCommentText.trim());
       setNewCommentText('');
-      showToast('Reply posted!', 'success');
+      showToast('Reply posted.', 'success');
     } catch {
       showToast('Could not post reply. Please try again.', 'error');
     } finally {
@@ -133,7 +133,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     }
     try {
       const liked = await toggleDiscussionLike(id);
-      showToast(liked ? 'Liked discussion!' : 'Like removed.', 'info');
+      showToast(liked ? 'Discussion liked.' : 'Like removed.', 'info');
     } catch {
       showToast('Could not update like.', 'error');
     }
@@ -144,7 +144,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     if (navigator.clipboard && selectedDiscussion) {
       const shareUrl = `${window.location.origin}${buildHref('community', { threadId: selectedDiscussion.id })}`;
       navigator.clipboard.writeText(shareUrl);
-      showToast('Direct link to discussion copied!', 'success');
+      showToast('Discussion link copied.', 'success');
     }
   };
 
@@ -157,7 +157,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
         content: editContent.trim(),
       });
       setIsEditingThread(false);
-      showToast('Discussion updated!', 'success');
+      showToast('Discussion updated.', 'success');
     } catch {
       showToast('Could not update discussion.', 'error');
     }
@@ -200,44 +200,44 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             setIsEditingThread(false);
             setConfirmDeleteThread(false);
           }}
-          className="flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-950 transition px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm w-fit"
+          className="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-zinc-950 transition-colors px-3.5 py-2 rounded-md bg-white border border-slate-200 w-fit"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to All Discussions</span>
         </button>
 
         {/* Main Thread Card */}
-        <div className="rounded-3xl glass-panel p-6 sm:p-8 space-y-6">
+        <div className="rounded-lg bg-white border border-slate-200 p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <UserAvatar
                 src={selectedDiscussion.authorAvatar}
                 name={selectedDiscussion.authorName}
                 sizeClass="w-11 h-11 text-sm"
-                className="rounded-2xl ring-2 ring-blue-200"
+                className="rounded-lg border border-slate-200"
               />
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-slate-950">
+                  <span className="text-sm font-bold text-zinc-950">
                     {selectedDiscussion.authorName}
                   </span>
                   <RoleBadge role={selectedDiscussion.authorRole} size="xs" />
                 </div>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500 tabular-nums">
                   Posted {new Date(selectedDiscussion.createdAt).toLocaleDateString()} in{' '}
-                  <span className="text-blue-600 font-semibold">{selectedDiscussion.category}</span>
+                  <span className="text-blue-700 font-semibold">{selectedDiscussion.category}</span>
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
               {selectedDiscussion.pinned && (
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">
                   <Pin className="w-3.5 h-3.5" /> Pinned
                 </span>
               )}
               {selectedDiscussion.locked && (
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                   <Lock className="w-3.5 h-3.5" /> Locked
                 </span>
               )}
@@ -250,7 +250,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                         pinned: !selectedDiscussion.pinned,
                       })
                     }
-                    className="p-2 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition"
+                    className="p-2 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition-colors"
                     title={selectedDiscussion.pinned ? 'Unpin thread' : 'Pin thread'}
                   >
                     <Pin className="w-3.5 h-3.5" />
@@ -261,7 +261,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                         locked: !selectedDiscussion.locked,
                       })
                     }
-                    className="p-2 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition"
+                    className="p-2 rounded-md bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors"
                     title={selectedDiscussion.locked ? 'Unlock thread' : 'Lock thread'}
                   >
                     {selectedDiscussion.locked ? (
@@ -280,7 +280,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     setEditContent(selectedDiscussion.content);
                     setIsEditingThread(!isEditingThread);
                   }}
-                  className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition"
+                  className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-zinc-950 transition-colors"
                   title="Edit thread"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
@@ -289,17 +289,17 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
               {canModifyThread && (
                 confirmDeleteThread ? (
-                  <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">
-                    <span className="text-[11px] text-rose-700 font-semibold">Delete?</span>
+                  <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-md px-2 py-1">
+                    <span className="text-xs text-rose-700 font-semibold">Delete?</span>
                     <button
                       onClick={handleDeleteThread}
-                      className="text-[11px] font-bold text-rose-600 hover:text-rose-800 px-1.5"
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-800 px-1.5"
                     >
                       Yes
                     </button>
                     <button
                       onClick={() => setConfirmDeleteThread(false)}
-                      className="text-[11px] text-slate-500 hover:text-slate-900 px-1"
+                      className="text-xs text-slate-500 hover:text-zinc-950 px-1"
                     >
                       No
                     </button>
@@ -307,7 +307,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 ) : (
                   <button
                     onClick={() => setConfirmDeleteThread(true)}
-                    className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition"
+                    className="p-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors"
                     title="Delete thread"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -325,7 +325,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 onChange={(e) => setEditTitle(e.target.value)}
                 maxLength={150}
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-950 text-sm font-bold focus:outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-700"
               />
               <textarea
                 value={editContent}
@@ -333,19 +333,19 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 rows={4}
                 maxLength={6000}
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-blue-500 resize-none"
+                className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-slate-800 text-xs focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsEditingThread(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-500 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                 >
                   <Save className="w-3.5 h-3.5" />
                   Save Changes
@@ -354,7 +354,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             </form>
           ) : (
             <div className="space-y-4">
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-950 leading-snug">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-950 leading-snug">
                 {selectedDiscussion.title}
               </h1>
               <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
@@ -368,7 +368,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               {selectedDiscussion.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="px-2.5 py-1 rounded-lg text-xs bg-slate-100 text-slate-600 border border-slate-200"
+                  className="px-2.5 py-1 rounded text-xs bg-slate-100 text-slate-600 border border-slate-200"
                 >
                   #{tag}
                 </span>
@@ -380,7 +380,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={(e) => handleLikeDiscussion(selectedDiscussion.id, e)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition active:scale-95 ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-md border text-xs font-semibold transition-colors tabular-nums ${
                   isLiked
                     ? 'bg-blue-700 border-blue-700 text-white'
                     : 'bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-700 hover:text-blue-700'
@@ -392,7 +392,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
               <button
                 onClick={handleShareDiscussion}
-                className="p-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-500 hover:text-blue-600 transition"
+                className="p-2 rounded-md bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-500 hover:text-blue-700 transition-colors"
                 title="Share link"
               >
                 <Share2 className="w-4 h-4" />
@@ -402,15 +402,15 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 onClick={() =>
                   onOpenReport(selectedDiscussion.id, selectedDiscussion.title, 'discussion')
                 }
-                className="p-2 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition"
+                className="p-2 rounded-md bg-slate-50 hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 transition-colors"
                 title="Report topic"
               >
                 <Flag className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <MessageCircle className="w-4 h-4 text-blue-600" />
+            <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+              <MessageCircle className="w-4 h-4 text-blue-700" />
               <span>{comments.length} replies</span>
             </div>
           </div>
@@ -418,29 +418,29 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
         {/* Reply Box */}
         {!selectedDiscussion.locked ? (
-          <div className="rounded-3xl glass-panel p-6 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Leave a Reply
+          <div className="rounded-lg bg-white border border-slate-200 p-6 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-600">
+              Leave a reply
             </h3>
             {profile ? (
               <form onSubmit={handlePostComment} className="space-y-3">
                 <textarea
                   value={newCommentText}
                   onChange={(e) => setNewCommentText(e.target.value)}
-                  placeholder="Share your thoughts, suggestions, or help answer this question..."
+                  placeholder="Write a reply"
                   rows={3}
                   maxLength={2000}
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 resize-none"
+                  className="w-full px-4 py-3 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
                   required
                 />
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500">
-                    Replying as <strong className="text-blue-600">{profile.displayName}</strong>
+                  <span className="text-xs text-slate-500">
+                    Replying as <strong className="text-blue-700">{profile.displayName}</strong>
                   </span>
                   <button
                     type="submit"
                     disabled={submittingComment || !newCommentText.trim()}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{submittingComment ? 'Sending...' : 'Post Reply'}</span>
@@ -448,13 +448,13 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 </div>
               </form>
             ) : (
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
                 <span className="text-xs text-slate-600">
                   Sign in to join the conversation.
                 </span>
                 <button
                   onClick={openAuth}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition shrink-0"
+                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors shrink-0"
                 >
                   Sign In
                 </button>
@@ -462,7 +462,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+          <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
             <Lock className="w-4 h-4" />
             <span>This thread is locked. No further replies can be posted.</span>
           </div>
@@ -470,16 +470,16 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
         {/* Comments Stream */}
         <div className="space-y-4">
-          <h3 className="text-sm font-bold text-slate-950 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-zinc-950 flex items-center gap-2">
             <span>Community Replies</span>
-            <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-slate-200 text-slate-700">
+            <span className="px-2 py-0.5 rounded text-xs font-mono tabular-nums bg-slate-100 border border-slate-200 text-slate-700">
               {comments.length}
             </span>
           </h3>
 
           {comments.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl glass-panel text-xs text-slate-500">
-              No replies yet. Be the first to reply!
+            <div className="p-8 text-center rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
+              No replies yet.
             </div>
           ) : (
             <div className="space-y-3">
@@ -489,24 +489,24 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 return (
                   <div
                     key={comment.id}
-                    className="p-4 sm:p-5 rounded-2xl glass-panel space-y-2.5"
+                    className="p-4 sm:p-5 rounded-lg bg-white border border-slate-200 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar
                           src={comment.authorAvatar}
                           name={comment.authorName}
-                          sizeClass="w-7 h-7 text-[11px]"
-                          className="rounded-lg"
+                          sizeClass="w-7 h-7 text-xs"
+                          className="rounded-md"
                         />
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-slate-950">
+                            <span className="text-xs font-bold text-zinc-950">
                               {comment.authorName}
                             </span>
                             <RoleBadge role={comment.authorRole} size="xs" />
                           </div>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-xs text-slate-400 tabular-nums">
                             {new Date(comment.createdAt).toLocaleDateString()}
                           </span>
                         </div>
@@ -515,16 +515,16 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                       <div className="flex items-center gap-1.5">
                         {canDeleteComment && (
                           confirmDeleteCommentId === comment.id ? (
-                            <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-lg px-2 py-0.5">
+                            <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-md px-2 py-0.5">
                               <button
                                 onClick={() => handleDeleteComment(comment.id)}
-                                className="text-[10px] font-bold text-rose-600 hover:text-rose-800"
+                                className="text-xs font-semibold text-rose-600 hover:text-rose-800"
                               >
                                 Delete
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteCommentId(null)}
-                                className="text-[10px] text-slate-500 hover:text-slate-900 ml-1"
+                                className="text-xs text-slate-500 hover:text-zinc-950 ml-1"
                               >
                                 Cancel
                               </button>
@@ -532,7 +532,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                           ) : (
                             <button
                               onClick={() => setConfirmDeleteCommentId(comment.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600"
+                              className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                               title="Delete reply"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                           onClick={() =>
                             onOpenReport(comment.id, comment.content.slice(0, 30), 'comment')
                           }
-                          className="p-1 text-slate-400 hover:text-rose-600"
+                          className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                           title="Report reply"
                         >
                           <Flag className="w-3.5 h-3.5" />
@@ -569,23 +569,22 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-blue-600">
-            <Users className="w-4 h-4 text-blue-600" />
-            <span>Community Collaboration &amp; Support · Obsidiuss</span>
+          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-700">
+            <Users className="w-4 h-4 text-blue-700" />
+            <span>Community forum</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-            Discussions &amp; Architecture Forum
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
+            Discussions &amp; Support
           </h1>
-          <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Exchange client setup tips, report bugs, discuss mod architecture, suggest new features,
-            and collaborate directly with Obsidiuss and the community.
+          <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
+            Exchange client setup tips, report bugs, discuss mod architecture, and collaborate with Obsidiuss.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={onOpenRules}
-            className="flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-zinc-950 font-semibold text-xs shadow-sm transition"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-zinc-900 font-semibold text-xs transition-colors"
           >
             <span>Community Rules</span>
           </button>
@@ -595,7 +594,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               if (!profile) openAuth();
               else setIsCreateModalOpen(true);
             }}
-            className="flex items-center gap-2 px-5 py-3 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition shrink-0 active:scale-95"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white font-semibold text-xs transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>New Discussion</span>
@@ -611,10 +610,10 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-blue-700 text-white shadow-sm'
-                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200'
+                    ? 'bg-zinc-950 text-white'
+                    : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200 hover:border-slate-400'
                 }`}
               >
                 {cat}
@@ -627,10 +626,10 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           href="https://discord.com/invite/aAgf7bnCNd"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition shrink-0"
+          className="flex items-center gap-2 px-3.5 py-1.5 rounded-md bg-white hover:bg-slate-50 text-blue-700 border border-slate-300 text-xs font-semibold transition-colors shrink-0"
         >
           <MessageSquare className="w-3.5 h-3.5" />
-          <span>Join Discord Chat</span>
+          <span>Join Discord</span>
           <ExternalLink className="w-3 h-3" />
         </a>
       </div>
@@ -641,23 +640,23 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-24 rounded-2xl bg-white border border-slate-200 animate-pulse"
+              className="h-20 rounded-lg bg-slate-50 border border-slate-200"
             />
           ))}
         </div>
       ) : filteredDiscussions.length === 0 ? (
-        <div className="p-12 text-center rounded-3xl glass-panel space-y-3">
+        <div className="p-12 text-center rounded-lg border border-slate-200 bg-white space-y-3">
           <MessageSquare className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-bold text-slate-950">No discussions yet</p>
+          <p className="text-sm font-semibold text-zinc-950">No discussions yet</p>
           <p className="text-xs text-slate-500">
-            Be the first to start a discussion topic in this category.
+            Start a discussion topic in this category.
           </p>
           <button
             onClick={() => {
               if (!profile) openAuth();
               else setIsCreateModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+            className="px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
           >
             Start First Thread
           </button>
@@ -670,41 +669,45 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               <div
                 key={disc.id}
                 onClick={() => selectDiscussion(disc.id)}
-                className="p-5 rounded-2xl glass-panel glass-panel-hover cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition"
+                className="p-5 rounded-lg border border-slate-200 hover:border-zinc-400 bg-white cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
               >
                 <div className="flex items-start gap-4">
                   <UserAvatar
                     src={disc.authorAvatar}
                     name={disc.authorName}
-                    sizeClass="w-10 h-10 text-xs"
-                    className="rounded-xl ring-1 ring-blue-200"
+                    sizeClass="w-9 h-9 text-xs"
+                    className="rounded-md border border-slate-200"
                   />
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap text-xs font-mono tabular-nums">
                       {disc.pinned && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                          <Pin className="w-3 h-3" /> Pinned
+                        <span className="flex items-center gap-1 font-semibold text-blue-700">
+                          <Pin className="w-3 h-3 text-blue-700" /> Pinned
                         </span>
                       )}
+                      {disc.pinned && <span className="text-slate-300">·</span>}
                       {disc.locked && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="flex items-center gap-1 font-semibold text-rose-700">
                           <Lock className="w-3 h-3" /> Locked
                         </span>
                       )}
-                      <span className="uppercase text-[10px] font-bold text-blue-700 px-1.5 py-0.5 rounded bg-blue-50">
+                      {disc.locked && <span className="text-slate-300">·</span>}
+                      <span className="font-semibold text-blue-700">
                         {disc.category}
                       </span>
-                      <span className="text-xs text-slate-500">
-                        By <strong className="text-slate-900">{disc.authorName}</strong>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-600">
+                        {disc.authorName}
                       </span>
-                      <span className="text-[10px] text-slate-400">
-                        · {new Date(disc.createdAt).toLocaleDateString()}
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-400">
+                        {new Date(disc.createdAt).toLocaleDateString()}
                       </span>
                     </div>
 
-                    <h3 className="text-sm sm:text-base font-bold text-slate-950 hover:text-blue-600 transition">
+                    <h2 className="text-sm sm:text-base font-bold text-zinc-950 hover:text-blue-700 transition-colors">
                       {disc.title}
-                    </h3>
+                    </h2>
                     <p className="text-xs text-slate-600 line-clamp-1 max-w-2xl">
                       {disc.content}
                     </p>
@@ -714,7 +717,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-slate-100">
                   <button
                     onClick={(e) => handleLikeDiscussion(disc.id, e)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors tabular-nums ${
                       isLiked
                         ? 'bg-blue-700 text-white border border-blue-700'
                         : 'bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700'
@@ -724,8 +727,8 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     <span className="font-mono">{disc.likesCount || 0}</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
-                    <MessageCircle className="w-3.5 h-3.5 text-blue-600" />
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
+                    <MessageCircle className="w-3.5 h-3.5 text-blue-700" />
                     <span className="font-mono">{disc.repliesCount || 0}</span>
                   </div>
                 </div>
@@ -742,7 +745,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
       />
 
       {/* Related Internal Resources */}
-      <div className="p-5 rounded-3xl glass-panel flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <p className="text-xs text-slate-600">
           Need downloads, latest patch notes, or private feedback channels?
         </p>
@@ -753,7 +756,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               e.preventDefault();
               onNavigate?.('resources');
             }}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
+            className="px-3.5 py-2 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-zinc-900 transition-colors"
           >
             Browse Resources
           </a>
@@ -763,7 +766,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               e.preventDefault();
               onNavigate?.('announcements');
             }}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition"
+            className="px-3.5 py-2 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-zinc-900 transition-colors"
           >
             Platform Updates
           </a>
@@ -773,7 +776,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               e.preventDefault();
               onNavigate?.('contact');
             }}
-            className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 transition"
+            className="px-3.5 py-2 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-700 transition-colors"
           >
             Contact Form
           </a>

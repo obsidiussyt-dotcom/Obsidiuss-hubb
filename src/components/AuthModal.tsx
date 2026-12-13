@@ -20,11 +20,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
       onClick={onClose}
     >
       <div
-        className="animate-modal-pop relative w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl bg-white text-zinc-950 overflow-hidden max-h-[92dvh] overflow-y-auto"
+        className="animate-modal-pop relative w-full max-w-md rounded-lg border border-slate-200 shadow-lg bg-white text-zinc-950 overflow-hidden max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-1 w-full bg-blue-700" />
@@ -34,15 +34,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-zinc-950 transition"
+            className="absolute top-4 right-4 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-zinc-950 transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-3">
-            <BrandLogo size={40} />
+            <BrandLogo size={38} />
             <div>
-              <h3 className="text-lg font-extrabold text-zinc-950 tracking-tight">OBSIDIUSS HUB</h3>
+              <h3 className="text-base font-bold text-zinc-950">OBSIDIUSS HUB</h3>
               <p className="text-xs text-slate-500">By Obsidiuss</p>
             </div>
           </div>
@@ -67,10 +67,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClose();
                   onOpenFullPage();
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-blue-700 transition"
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-blue-700 transition-colors"
               >
-                <span>Open dedicated Sign-In page</span>
-                <ArrowUpRight className="w-3 h-3" />
+                <span>Open dedicated sign-in page</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
           )}

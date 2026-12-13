@@ -64,6 +64,19 @@ function getYouTubeEmbedUrl(url: string): string | null {
   }
 }
 
+function formatEta(elapsedMs: number, transferredBytes: number, totalBytes: number): string {
+  if (elapsedMs < 600 || transferredBytes <= 0 || totalBytes <= transferredBytes) {
+    return 'Calculating ETA';
+  }
+  const bytesPerMs = transferredBytes / elapsedMs;
+  if (bytesPerMs <= 0) return 'Calculating ETA';
+  const remainingSec = Math.ceil((totalBytes - transferredBytes) / bytesPerMs / 1000);
+  if (remainingSec < 60) return `~${remainingSec}s remaining`;
+  const mins = Math.floor(remainingSec / 60);
+  const secs = remainingSec % 60;
+  return `~${mins}m ${secs}s remaining`;
+}
+
 export const ReelsView: React.FC<ReelsViewProps> = ({
   openAuth,
   initialReelId = null,
@@ -117,6 +130,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadEta, setUploadEta] = useState<string>('');
   const [submittingReel, setSubmittingReel] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -282,7 +296,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     }
     const exists = savedReelIds.includes(reelId);
     setSavedReelIds((prev) => (exists ? prev.filter((id) => id !== reelId) : [reelId, ...prev]));
-    showToast(exists ? 'Removed from Saved Reels.' : 'Saved to your Reels collection!', 'success');
+    showToast(exists ? 'Removed from Saved Reels.' : 'Saved to your Reels collection.', 'success');
   };
 
   const handleShare = async (reel: Reel) => {
@@ -299,20 +313,25 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 60 * 1024 * 1024) {
-      showToast('Video file must be under 60 MB, or paste a direct/YouTube Shorts link.', 'error');
+      showToast('Video file must be under 60 MB, or paste a direct or YouTube Shorts link.', 'error');
       return;
     }
     const controller = new AbortController();
     uploadAbortRef.current = controller;
+    const startedAt = Date.now();
     setUploadingVideo(true);
     setUploadProgress(2);
+    setUploadEta('Starting upload');
     try {
       const url = await uploadFile(file, 'reels', {
         signal: controller.signal,
-        onProgress: (info) => setUploadProgress(info.percent),
+        onProgress: (info) => {
+          setUploadProgress(info.percent);
+          setUploadEta(formatEta(Date.now() - startedAt, info.transferredBytes, info.totalBytes));
+        },
       });
       setVideoUrl(url);
-      showToast('Video uploaded successfully.', 'success');
+      showToast('Video uploaded.', 'success');
     } catch (err: any) {
       if (err?.name === 'AbortError' || err?.code === 'storage/canceled') {
         showToast('Upload cancelled.', 'info');
@@ -326,6 +345,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       uploadAbortRef.current = null;
       setUploadingVideo(false);
       setUploadProgress(0);
+      setUploadEta('');
       e.target.value = '';
     }
   };
@@ -355,7 +375,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         videoUrl,
         thumbnailUrl,
       });
-      showToast('Reel published live.', 'success');
+      showToast('Reel published.', 'success');
       setTitle('');
       setCaption('');
       setVideoUrl('');
@@ -410,30 +430,27 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const isSaved = activeReel ? savedReelIds.includes(activeReel.id) : false;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5 animate-fade-up">
-      {/* Top Instagram-Style Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-            Vertical Reels Studio
-          </p>
-          <h1 className="font-display text-2xl sm:text-4xl font-black text-zinc-950 tracking-tight">
-            OBSIDIUSS Reels
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
+            Reels
           </h1>
-          <p className="text-xs text-slate-500">
-            Double-tap to like, swipe up/down on mobile, or switch to Explore Grid.
+          <p className="text-sm text-slate-600">
+            Short project clips and tutorials. Double-tap to like or switch to Explore Grid.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           {/* Feed / Explore Grid Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+          <div className="flex items-center p-1 rounded-md bg-slate-100 border border-slate-200">
             <button
               type="button"
               onClick={() => setViewMode('feed')}
-              className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
                 viewMode === 'feed'
-                  ? 'bg-white text-blue-700 shadow-xs'
+                  ? 'bg-white text-blue-700 border border-slate-200'
                   : 'text-slate-600 hover:text-zinc-950'
               }`}
             >
@@ -443,9 +460,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
                 viewMode === 'grid'
-                  ? 'bg-white text-blue-700 shadow-xs'
+                  ? 'bg-white text-blue-700 border border-slate-200'
                   : 'text-slate-600 hover:text-zinc-950'
               }`}
             >
@@ -468,7 +485,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               }
               setIsCreateOpen(true);
             }}
-            className="min-h-[42px] inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95 shrink-0"
+            className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Create Reel</span>
@@ -476,7 +493,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         </div>
       </div>
 
-      {/* Instagram-Style Stories / Quick Reel Highlights Strip */}
+      {/* Quick Reel Author Strip */}
       {reels.length > 0 && (
         <div className="flex items-center gap-3.5 overflow-x-auto pb-2 no-scrollbar">
           {reels.slice(0, 12).map((reel) => {
@@ -494,22 +511,22 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 className="flex flex-col items-center gap-1.5 shrink-0 group w-[72px]"
               >
                 <div
-                  className={`p-[2px] rounded-full transition-transform duration-200 group-hover:scale-105 ${
-                    isSelected ? 'border-2 border-blue-700 shadow-sm' : 'border-2 border-slate-200'
+                  className={`p-[2px] rounded-full transition-colors ${
+                    isSelected ? 'border-2 border-blue-700' : 'border-2 border-slate-200'
                   }`}
                 >
                   <div className="p-[2px] bg-white rounded-full">
                     <UserAvatar
                       src={reel.thumbnailUrl || reel.authorAvatar}
                       name={reel.authorName}
-                      sizeClass="w-13 h-13 text-xs"
+                      sizeClass="w-12 h-12 text-xs"
                       className="rounded-full"
                     />
                   </div>
                 </div>
                 <span
-                  className={`text-[11px] font-semibold truncate w-full text-center ${
-                    isSelected ? 'text-blue-600' : 'text-slate-600 group-hover:text-slate-950'
+                  className={`text-xs font-medium truncate w-full text-center ${
+                    isSelected ? 'text-blue-700' : 'text-slate-600 group-hover:text-zinc-950'
                   }`}
                 >
                   {reel.authorName}
@@ -532,10 +549,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 setCategoryFilter(cat);
                 setActiveIndex(0);
               }}
-              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
                 active
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                  : 'bg-white text-slate-600 hover:text-slate-950 border border-slate-200/80 hover:border-blue-200'
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-white text-slate-600 hover:text-zinc-950 border border-slate-200 hover:border-slate-300'
               }`}
             >
               {cat}
@@ -547,9 +564,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
       {/* Stage / Explore Grid / Empty State */}
       {filteredReels.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 sm:p-16 text-center space-y-4 shadow-sm">
-          <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto">
-            <Film className="w-8 h-8 text-blue-700" />
+        <div className="rounded-lg border border-slate-200 bg-white p-12 text-center space-y-4">
+          <div className="w-12 h-12 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto">
+            <Film className="w-6 h-6 text-blue-700" />
           </div>
           <div className="space-y-1">
             <h2 className="font-display text-lg font-bold text-zinc-950">
@@ -565,7 +582,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             <button
               type="button"
               onClick={() => (user ? setIsCreateOpen(true) : openAuth())}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition active:scale-95"
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>Publish First Reel</span>
@@ -573,8 +590,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
           )}
         </div>
       ) : viewMode === 'grid' ? (
-        /* Instagram Explore 9:16 Grid Mode */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        /* Explore 9:16 Grid Mode */
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredReels.map((reel, idx) => (
             <button
               key={reel.id}
@@ -583,31 +600,31 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 setActiveIndex(idx);
                 setViewMode('feed');
               }}
-              className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-left"
+              className="group relative aspect-[9/16] rounded-lg overflow-hidden bg-zinc-950 border border-slate-200 hover:border-blue-700 transition-colors text-left"
             >
               {reel.thumbnailUrl ? (
                 <img
                   src={reel.thumbnailUrl}
                   alt={reel.title}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-900 flex flex-col items-center justify-center p-4 text-center gap-2">
-                  <Film className="w-8 h-8 text-white/70" />
-                  <span className="text-xs font-bold text-white/90 line-clamp-2">{reel.title}</span>
+                <div className="w-full h-full bg-zinc-950 flex flex-col items-center justify-center p-4 text-center gap-2">
+                  <Film className="w-8 h-8 text-slate-400" />
+                  <span className="text-xs font-bold text-white line-clamp-2">{reel.title}</span>
                 </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
-              <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center text-white">
+              <div className="absolute inset-x-0 bottom-0 h-28 bg-black/75" />
+              <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-md bg-black/70 flex items-center justify-center text-white">
                 <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
               </div>
               <div className="absolute inset-x-0 bottom-0 p-3 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                <p className="text-xs font-semibold text-blue-300">
                   {reel.category}
                 </p>
                 <p className="text-xs font-bold text-white line-clamp-1">{reel.title}</p>
-                <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-200 tabular-nums">
+                <div className="flex items-center gap-3 text-xs font-mono text-zinc-200 tabular-nums">
                   <span className="flex items-center gap-1">
                     <Heart className="w-3 h-3 text-blue-400 fill-current" />
                     {reel.likesCount || 0}
@@ -622,7 +639,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
           ))}
         </div>
       ) : (
-        /* Instagram Reels Player + Side Queue / Comments */
+        /* Reels Player + Side Queue / Comments */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {activeReel && (
             <div className="lg:col-span-7 xl:col-span-6 flex items-center justify-center gap-3">
@@ -632,12 +649,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   type="button"
                   onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
                   disabled={activeIndex === 0}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white hover:bg-blue-50 border border-slate-200 text-slate-700 hover:text-blue-600 shadow-sm disabled:opacity-30 transition"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-blue-700 disabled:opacity-30 transition-colors"
                   aria-label="Previous reel"
                 >
                   <ChevronUp className="w-5 h-5" />
                 </button>
-                <span className="text-[11px] font-mono font-bold text-slate-500">
+                <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
                   {activeIndex + 1}/{filteredReels.length}
                 </span>
                 <button
@@ -646,18 +663,18 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     setActiveIndex((prev) => Math.min(filteredReels.length - 1, prev + 1))
                   }
                   disabled={activeIndex >= filteredReels.length - 1}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white hover:bg-blue-50 border border-slate-200 text-slate-700 hover:text-blue-600 shadow-sm disabled:opacity-30 transition"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-blue-700 disabled:opacity-30 transition-colors"
                   aria-label="Next reel"
                 >
                   <ChevronDown className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* 9:16 Instagram Video Card */}
+              {/* 9:16 Video Card */}
               <div
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
-                className="relative w-full max-w-[355px] sm:max-w-[395px] aspect-[9/16] rounded-3xl overflow-hidden border-2 border-slate-200/90 bg-slate-950 shadow-2xl shadow-blue-950/20 select-none"
+                className="relative w-full max-w-[355px] sm:max-w-[395px] aspect-[9/16] rounded-lg overflow-hidden border border-slate-300 bg-zinc-950 shadow-sm select-none"
               >
                 {(() => {
                   const ytEmbed = getYouTubeEmbedUrl(activeReel.videoUrl);
@@ -675,7 +692,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   }
                   if (videoError) {
                     return (
-                      <div className="w-full h-full bg-gradient-to-br from-zinc-950 via-zinc-900 to-blue-950 flex flex-col items-center justify-center p-6 text-center gap-3">
+                      <div className="w-full h-full bg-zinc-950 flex flex-col items-center justify-center p-6 text-center gap-3">
                         <AlertCircle className="w-10 h-10 text-blue-400" />
                         <p className="text-sm font-bold text-white">{activeReel.title}</p>
                         <p className="text-xs text-slate-300">
@@ -715,14 +732,14 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           style={{ left: heartBurst.x - 42, top: heartBurst.y - 42 }}
                           className="animate-heart-burst absolute pointer-events-none z-20"
                         >
-                          <Heart className="w-20 h-20 text-blue-500 fill-blue-500 drop-shadow-[0_6px_22px_rgba(37,99,235,0.65)]" />
+                          <Heart className="w-20 h-20 text-blue-500 fill-blue-500" />
                         </div>
                       )}
 
                       {paused && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none">
-                          <div className="w-16 h-16 rounded-full bg-black/65 backdrop-blur-md border border-white/25 flex items-center justify-center text-white shadow-xl">
-                            <Play className="w-7 h-7 ml-0.5 fill-current" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
+                          <div className="w-14 h-14 rounded-full bg-black/75 border border-white/25 flex items-center justify-center text-white">
+                            <Play className="w-6 h-6 ml-0.5 fill-current" />
                           </div>
                         </div>
                       )}
@@ -732,7 +749,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                         className="absolute top-3.5 inset-x-3.5 flex items-center justify-between z-10"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-[11px] font-bold text-white border border-white/15">
+                        <span className="px-2.5 py-1 rounded bg-black/70 text-xs font-semibold text-white border border-white/15">
                           Reels · {activeReel.category}
                         </span>
 
@@ -740,7 +757,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           <button
                             type="button"
                             onClick={handleTogglePlay}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-black/50 hover:bg-black/75 text-white border border-white/15 backdrop-blur-md transition"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md bg-black/70 hover:bg-black text-white border border-white/15 transition-colors"
                             aria-label={paused ? 'Play' : 'Pause'}
                           >
                             {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
@@ -748,7 +765,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setMuted((prev) => !prev)}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-black/50 hover:bg-black/75 text-white border border-white/15 backdrop-blur-md transition"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md bg-black/70 hover:bg-black text-white border border-white/15 transition-colors"
                             aria-label={muted ? 'Unmute' : 'Mute'}
                           >
                             {muted ? (
@@ -763,19 +780,19 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   );
                 })()}
 
-                {/* Instagram-Style Right Overlay Action Column */}
+                {/* Right Overlay Action Column */}
                 <div className="absolute right-2.5 bottom-4 z-20 flex flex-col items-center gap-3">
                   <button
                     type="button"
                     onClick={() => handleLike(activeReel)}
-                    className="flex flex-col items-center gap-0.5 text-white drop-shadow transition active:scale-125"
+                    className="flex flex-col items-center gap-0.5 text-white transition-colors"
                     aria-label="Like reel"
                   >
                     <div
-                      className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
+                      className={`w-10 h-10 rounded-full flex items-center justify-center border ${
                         likedReelIds.has(activeReel.id)
-                          ? 'bg-blue-600/40 border-blue-400 text-blue-300'
-                          : 'bg-black/45 border-white/15 text-white hover:bg-black/65'
+                          ? 'bg-blue-700 border-blue-400 text-white'
+                          : 'bg-black/70 border-white/20 text-white hover:bg-black'
                       }`}
                     >
                       <Heart
@@ -784,7 +801,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                         }`}
                       />
                     </div>
-                    <span className="text-[11px] font-bold font-mono tabular-nums">
+                    <span className="text-xs font-bold font-mono tabular-nums">
                       {activeReel.likesCount || 0}
                     </span>
                   </button>
@@ -792,19 +809,19 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setCommentsOpen((prev) => !prev)}
-                    className="flex flex-col items-center gap-0.5 text-white drop-shadow transition active:scale-110"
+                    className="flex flex-col items-center gap-0.5 text-white transition-colors"
                     aria-label="Comments"
                   >
                     <div
-                      className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
+                      className={`w-10 h-10 rounded-full flex items-center justify-center border ${
                         commentsOpen
-                          ? 'bg-blue-600/80 border-blue-400 text-white'
-                          : 'bg-black/45 border-white/15 text-white hover:bg-black/65'
+                          ? 'bg-blue-700 border-blue-400 text-white'
+                          : 'bg-black/70 border-white/20 text-white hover:bg-black'
                       }`}
                     >
                       <MessageCircle className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-bold font-mono tabular-nums">
+                    <span className="text-xs font-bold font-mono tabular-nums">
                       {activeReel.commentsCount || 0}
                     </span>
                   </button>
@@ -812,15 +829,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleSaveReel(activeReel.id)}
-                    className="flex flex-col items-center gap-0.5 text-white drop-shadow transition active:scale-110"
+                    className="flex flex-col items-center gap-0.5 text-white transition-colors"
                     aria-label="Save reel"
                     title={isSaved ? 'Remove bookmark' : 'Save reel'}
                   >
                     <div
-                      className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
+                      className={`w-10 h-10 rounded-full flex items-center justify-center border ${
                         isSaved
-                          ? 'bg-blue-700/85 border-blue-400 text-white'
-                          : 'bg-black/45 border-white/15 text-white hover:bg-black/65'
+                          ? 'bg-blue-700 border-blue-400 text-white'
+                          : 'bg-black/70 border-white/20 text-white hover:bg-black'
                       }`}
                     >
                       <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
@@ -830,7 +847,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleShare(activeReel)}
-                    className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition active:scale-110"
+                    className="w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 flex items-center justify-center text-white transition-colors"
                     title="Copy reel link"
                     aria-label="Share reel"
                   >
@@ -847,7 +864,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           photoURL: activeReel.authorAvatar,
                         })
                       }
-                      className="w-10 h-10 rounded-full bg-black/45 hover:bg-blue-600 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition"
+                      className="w-10 h-10 rounded-full bg-black/70 hover:bg-blue-700 border border-white/20 flex items-center justify-center text-white transition-colors"
                       title={`Message ${activeReel.authorName}`}
                       aria-label={`Message ${activeReel.authorName}`}
                     >
@@ -859,7 +876,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenReport(activeReel.id, activeReel.title, 'reel')}
-                      className="w-9 h-9 rounded-full bg-black/45 hover:bg-rose-600 border border-white/15 backdrop-blur-md flex items-center justify-center text-zinc-200 hover:text-white transition"
+                      className="w-9 h-9 rounded-full bg-black/70 hover:bg-rose-600 border border-white/20 flex items-center justify-center text-zinc-200 hover:text-white transition-colors"
                       title="Report reel"
                     >
                       <Flag className="w-3.5 h-3.5" />
@@ -870,10 +887,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteReel(activeReel.id)}
-                      className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center transition ${
+                      className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${
                         confirmDeleteId === activeReel.id
                           ? 'bg-rose-600 border-rose-400 text-white'
-                          : 'bg-black/45 hover:bg-rose-600 border-white/15 text-zinc-200 hover:text-white'
+                          : 'bg-black/70 hover:bg-rose-600 border-white/20 text-zinc-200 hover:text-white'
                       }`}
                       title={
                         confirmDeleteId === activeReel.id
@@ -885,14 +902,13 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     </button>
                   )}
 
-                  {/* Minimal Audio Source Badge */}
-                  <div className="w-8 h-8 rounded-full bg-zinc-950/80 border border-white/25 flex items-center justify-center text-white shadow-sm mt-0.5">
+                  <div className="w-8 h-8 rounded-full bg-zinc-950 border border-white/25 flex items-center justify-center text-white mt-0.5">
                     <Disc3 className="w-4 h-4 text-blue-300" />
                   </div>
                 </div>
 
                 {/* Bottom Overlay Scrim, Creator Info & Expandable Caption */}
-                <div className="absolute inset-x-0 bottom-0 p-4 pr-16 bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none z-10">
+                <div className="absolute inset-x-0 bottom-0 p-4 pr-16 bg-black/80 pointer-events-none z-10">
                   <div className="space-y-2 pointer-events-auto">
                     <div className="flex items-center gap-2.5">
                       <div className="p-[1px] rounded-full border border-white/40 shrink-0">
@@ -920,19 +936,19 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                                   photoURL: activeReel.authorAvatar,
                                 })
                               }
-                              className="px-2 py-0.5 rounded-md border border-white/35 bg-white/10 hover:bg-white/25 text-[10px] font-bold text-white transition"
+                              className="px-2 py-0.5 rounded border border-white/35 bg-white/10 hover:bg-white/25 text-xs font-semibold text-white transition-colors"
                             >
                               Message
                             </button>
                           )}
                         </div>
-                        <p className="text-[11px] text-zinc-300">
+                        <p className="text-xs text-zinc-300 tabular-nums">
                           {activeReel.viewsCount || 0} views
                         </p>
                       </div>
                     </div>
 
-                    <h2 className="text-sm font-extrabold text-white leading-snug">
+                    <h2 className="text-sm font-bold text-white leading-snug">
                       {activeReel.title}
                     </h2>
 
@@ -952,8 +968,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       </button>
                     )}
 
-                    {/* Audio / Source Ticker Line */}
-                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-200/90 pt-0.5">
+                    <div className="flex items-center gap-1.5 text-xs text-zinc-200 pt-0.5">
                       <Disc3 className="w-3.5 h-3.5 text-blue-300 shrink-0" />
                       <span className="truncate">
                         Original audio · {activeReel.authorName}
@@ -982,11 +997,11 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 type="button"
                 onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
                 disabled={activeIndex === 0}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 disabled:opacity-35 shadow-xs"
+                className="min-h-[40px] px-4 py-2 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-35"
               >
                 Previous
               </button>
-              <span className="text-xs font-mono font-bold text-slate-500">
+              <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
                 {activeIndex + 1} / {filteredReels.length}
               </span>
               <button
@@ -995,7 +1010,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   setActiveIndex((prev) => Math.min(filteredReels.length - 1, prev + 1))
                 }
                 disabled={activeIndex >= filteredReels.length - 1}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 disabled:opacity-35 shadow-xs"
+                className="min-h-[40px] px-4 py-2 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-35"
               >
                 Next
               </button>
@@ -1005,20 +1020,20 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
           {/* Right Column: Live Comments Drawer + Up Next Queue */}
           <div className="lg:col-span-5 xl:col-span-6 space-y-5">
             {commentsOpen && activeReel && (
-              <div className="animate-modal-pop rounded-3xl border border-slate-200 bg-white p-5 space-y-4 shadow-lg shadow-blue-950/[0.06]">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div>
-                    <h3 className="font-display text-sm font-bold text-slate-950">
+                    <h3 className="font-display text-sm font-bold text-zinc-950">
                       Comments ({comments.length})
                     </h3>
-                    <p className="text-[11px] text-slate-500 truncate max-w-xs">
+                    <p className="text-xs text-slate-500 truncate max-w-xs">
                       {activeReel.title}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setCommentsOpen(false)}
-                    className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900"
+                    className="p-2 rounded-md bg-slate-100 text-slate-500 hover:text-zinc-950 transition-colors"
                     aria-label="Close comments"
                   >
                     <X className="w-4 h-4" />
@@ -1027,8 +1042,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
                 <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
                   {comments.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-8">
-                      No comments yet. Start the conversation!
+                    <p className="text-xs text-slate-500 text-center py-8">
+                      No comments yet. Start the conversation.
                     </p>
                   ) : (
                     comments.map((cmt) => {
@@ -1036,28 +1051,28 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       return (
                         <div
                           key={cmt.id}
-                          className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-100"
+                          className="flex items-start gap-2.5 p-3 rounded-md bg-slate-50 border border-slate-200"
                         >
                           <UserAvatar
                             src={cmt.authorAvatar}
                             name={cmt.authorName}
-                            sizeClass="w-8 h-8 text-[10px]"
+                            sizeClass="w-8 h-8 text-xs"
                             className="rounded-full shrink-0"
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-slate-900">
+                              <span className="text-xs font-bold text-zinc-950">
                                 {cmt.authorName}
                               </span>
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-mono text-slate-400">
+                                <span className="text-xs font-mono text-slate-500 tabular-nums">
                                   {new Date(cmt.createdAt).toLocaleDateString()}
                                 </span>
                                 {canDel && (
                                   <button
                                     type="button"
                                     onClick={() => deleteReelComment(activeReel.id, cmt.id)}
-                                    className="text-slate-400 hover:text-rose-600"
+                                    className="text-slate-400 hover:text-rose-600 transition-colors"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1074,20 +1089,20 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
                 <form
                   onSubmit={handlePostComment}
-                  className="flex items-center gap-2 pt-2 border-t border-slate-100"
+                  className="flex items-center gap-2 pt-2 border-t border-slate-200"
                 >
                   <input
                     type="text"
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder={user ? 'Add a comment...' : 'Sign in to comment...'}
+                    placeholder={user ? 'Add a comment' : 'Sign in to comment'}
                     maxLength={500}
-                    className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500"
+                    className="flex-1 min-h-[40px] px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
                   />
                   <button
                     type="submit"
                     disabled={!commentText.trim()}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-40"
+                    className="min-h-[40px] px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-40"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -1096,13 +1111,13 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             )}
 
             {/* Up Next / Reels Queue */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm font-bold text-slate-950">
+                <h3 className="font-display text-sm font-bold text-zinc-950">
                   Up Next ({filteredReels.length})
                 </h3>
-                <span className="text-[11px] font-mono text-slate-400">
-                  Swipe or ↑ / ↓ keys
+                <span className="text-xs font-mono text-slate-500">
+                  Swipe or Up / Down keys
                 </span>
               </div>
 
@@ -1114,22 +1129,22 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       key={reel.id}
                       type="button"
                       onClick={() => setActiveIndex(idx)}
-                      className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${
+                      className={`p-3.5 rounded-md border text-left transition-colors flex flex-col justify-between gap-2 ${
                         selected
-                          ? 'bg-blue-50/80 border-blue-400 shadow-xs'
-                          : 'bg-slate-50/70 hover:bg-white border-slate-200/70 hover:border-blue-200'
+                          ? 'bg-blue-50 border-blue-700'
+                          : 'bg-slate-50 hover:bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <div className="space-y-1">
-                        <p className="text-[11px] font-bold text-blue-700">{reel.category}</p>
+                        <p className="text-xs font-semibold text-blue-700">{reel.category}</p>
                         <p className="text-xs font-bold text-zinc-950 line-clamp-1">
                           {reel.title}
                         </p>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-xs text-slate-500 truncate">
                           By {reel.authorName}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500 pt-1 tabular-nums">
+                      <div className="flex items-center gap-3 text-xs font-mono text-slate-500 pt-1 tabular-nums">
                         <span className="flex items-center gap-1">
                           <Eye className="w-3 h-3 text-blue-700" /> {reel.viewsCount || 0}
                         </span>
@@ -1149,27 +1164,27 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       {/* Post Reel Modal */}
       {isCreateOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
           onClick={() => setIsCreateOpen(false)}
         >
           <div
-            className="animate-modal-pop w-full max-w-lg rounded-2xl border border-slate-200 bg-white text-slate-900 overflow-hidden shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-slate-200 bg-white text-zinc-950 overflow-hidden shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-blue-700" />
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="h-1 w-full bg-blue-700" />
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="font-display text-base font-bold text-slate-950">
+                <h3 className="font-display text-base font-bold text-zinc-950">
                   Publish New Reel
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Upload a vertical clip or link a YouTube Short / MP4 video
+                <p className="text-xs text-slate-500">
+                  Upload a vertical clip or link a YouTube Short or MP4 video
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCreateOpen(false)}
-                className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900"
+                className="p-2 rounded-md bg-slate-100 text-slate-500 hover:text-zinc-950 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1188,7 +1203,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     placeholder="e.g. Custom HUD Render Clip"
                     maxLength={120}
                     required
-                    className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                   />
                 </div>
                 <div>
@@ -1197,8 +1212,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   </label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
+                    onChange={(e) => setCategory(e.target.value as Reel['category'])}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                   >
                     <option value="Showcase">Showcase</option>
                     <option value="Minecraft">Minecraft</option>
@@ -1218,22 +1233,22 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     type="url"
                     value={videoUrl}
                     onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="https://youtube.com/shorts/... or https://.../clip.mp4"
+                    placeholder="https://youtube.com/shorts/id or clip.mp4"
                     maxLength={1500}
                     required
-                    className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                   />
                   {uploadingVideo ? (
                     <button
                       type="button"
                       onClick={() => uploadAbortRef.current?.abort()}
-                      className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 shrink-0 transition"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-semibold text-rose-700 shrink-0 transition-colors tabular-nums"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Cancel ({uploadProgress}%)</span>
                     </button>
                   ) : (
-                    <label className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 cursor-pointer shrink-0 transition">
+                    <label className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-700 cursor-pointer shrink-0 transition-colors">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload</span>
                       <input
@@ -1247,12 +1262,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 </div>
                 {uploadingVideo && (
                   <div className="mt-2 space-y-1">
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="w-full h-1.5 rounded bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full bg-blue-600 transition-all duration-200"
+                        className="h-full bg-blue-700 transition-[width] duration-200"
                         style={{ width: `${Math.max(4, uploadProgress)}%` }}
                       />
                     </div>
+                    <p className="text-xs font-mono text-slate-500 tabular-nums">
+                      {uploadProgress}% · {uploadEta || 'Uploading'}
+                    </p>
                   </div>
                 )}
               </div>
@@ -1265,9 +1283,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   type="url"
                   value={thumbnailUrl}
                   onChange={(e) => setThumbnailUrl(e.target.value)}
-                  placeholder="https://... (optional poster image)"
+                  placeholder="Optional poster image URL"
                   maxLength={1500}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                 />
               </div>
 
@@ -1280,8 +1298,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   onChange={(e) => setCaption(e.target.value)}
                   rows={2}
                   maxLength={500}
-                  placeholder="Brief description of what is shown in this clip..."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 resize-none"
+                  placeholder="Brief description of what is shown in this clip"
+                  className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
                 />
               </div>
 
@@ -1289,16 +1307,16 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-zinc-950"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingReel || uploadingVideo}
-                  className="min-h-[42px] px-5 py-2 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                  className="min-h-[40px] px-5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
-                  {submittingReel ? 'Publishing...' : 'Publish Reel'}
+                  {submittingReel ? 'Publishing' : 'Publish Reel'}
                 </button>
               </div>
             </form>

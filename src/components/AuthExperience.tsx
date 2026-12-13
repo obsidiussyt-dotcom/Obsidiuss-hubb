@@ -249,11 +249,11 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           return;
         }
         await signUpWithEmail(cleanEmail, password, displayName);
-        showToast('Account created. Welcome to OBSIDIUSS HUB.', 'success');
+        showToast('Account created. Signed in to OBSIDIUSS HUB.', 'success');
         onSuccess?.();
       } else {
         await signInWithEmail(cleanEmail, password);
-        showToast('Welcome back. Signed in.', 'success');
+        showToast('Signed in.', 'success');
         onSuccess?.();
       }
     } catch (err: any) {
@@ -283,10 +283,10 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   if (pendingEmailLinkPrompt) {
     return (
       <div className="space-y-4 animate-fade-up">
-        <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5">
-          <div className="flex items-center gap-2 text-blue-800 font-bold text-sm">
+        <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 space-y-1.5">
+          <div className="flex items-center gap-2 text-blue-800 font-semibold text-sm">
             <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Confirm Your Email to Finish Sign-In</span>
+            <span>Confirm your email to finish sign-in</span>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
             Re-enter the email address where you received this one-time sign-in link.
@@ -294,21 +294,21 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         </div>
 
         {(emailLinkError || errorDetails) && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-            <div className="flex items-start gap-2 font-semibold">
+          <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+            <div className="flex items-start gap-2 font-medium">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorDetails?.message || emailLinkError}</span>
             </div>
             {errorDetails?.tip && (
-              <p className="text-[11px] text-rose-700 pl-6">{errorDetails.tip}</p>
+              <p className="text-xs text-rose-700 pl-6">{errorDetails.tip}</p>
             )}
           </div>
         )}
 
         <form onSubmit={handleCompleteCrossDeviceLink} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-              Email Address
+            <label className="block text-xs font-medium text-zinc-800 mb-1.5">
+              Email address
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -318,7 +318,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                 onChange={(e) => setConfirmLinkEmail(e.target.value)}
                 placeholder="name@domain.com"
                 required
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-sm focus:bg-white focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 transition"
+                className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-sm focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               />
             </div>
           </div>
@@ -326,7 +326,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition disabled:opacity-50"
+            className="w-full min-h-[42px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm transition-colors disabled:opacity-50"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>{submitting ? 'Verifying...' : 'Verify & Enter Hub'}</span>
@@ -335,7 +335,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           <button
             type="button"
             onClick={dismissEmailLinkPrompt}
-            className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-zinc-950 transition"
+            className="w-full py-2 text-xs font-medium text-slate-500 hover:text-zinc-950 transition-colors"
           >
             Cancel and return to sign-in
           </button>
@@ -349,35 +349,35 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     return (
       <div className="space-y-4 animate-fade-up">
         <div className="text-center space-y-2">
-          <div className="w-11 h-11 rounded-xl bg-zinc-950 text-white flex items-center justify-center mx-auto">
+          <div className="w-11 h-11 rounded-lg bg-zinc-950 text-white flex items-center justify-center mx-auto">
             <Mail className="w-5 h-5" />
           </div>
-          <h3 className="text-lg font-bold text-zinc-950">Check Your Email Inbox</h3>
+          <h3 className="text-lg font-bold text-zinc-950">Check your email inbox</h3>
           <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
             A one-time sign-in link was sent to{' '}
-            <strong className="text-zinc-950">{otpLinkSentTo}</strong>.
+            <strong className="font-semibold text-zinc-950">{otpLinkSentTo}</strong>.
           </p>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs text-slate-700">
-          <div className="flex items-center gap-2 font-bold text-zinc-950">
+        <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 text-xs text-slate-700">
+          <div className="flex items-center gap-2 font-semibold text-zinc-950">
             <CheckCircle2 className="w-4 h-4 text-blue-700 shrink-0" />
             <span>One-Tap Verified Sign-In</span>
           </div>
           <p className="leading-relaxed">
             Open the link from your inbox (check Spam or Promotions if delayed) in this browser to
-            finish signing in immediately without a password.
+            finish signing in without a password.
           </p>
         </div>
 
         {errorDetails && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-            <div className="flex items-start gap-2 font-semibold">
+          <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+            <div className="flex items-start gap-2 font-medium">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorDetails.message}</span>
             </div>
             {errorDetails.tip && (
-              <p className="text-[11px] text-rose-700 pl-6">{errorDetails.tip}</p>
+              <p className="text-xs text-rose-700 pl-6">{errorDetails.tip}</p>
             )}
           </div>
         )}
@@ -387,7 +387,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             type="button"
             onClick={handleResendOtpLink}
             disabled={submitting || resendCooldown > 0}
-            className="flex-1 min-h-[42px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition disabled:opacity-50"
+            className="flex-1 min-h-[40px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>
@@ -401,9 +401,9 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               setOtpLinkSentTo(null);
               setErrorDetails(null);
             }}
-            className="flex-1 min-h-[42px] py-2.5 px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-zinc-800 text-xs font-semibold transition"
+            className="flex-1 min-h-[40px] py-2.5 px-4 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-zinc-800 text-xs font-medium transition-colors"
           >
-            Use Another Method
+            Use another method
           </button>
         </div>
       </div>
@@ -419,7 +419,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             type="button"
             onClick={handleGoogle}
             disabled={submitting}
-            className="w-full min-h-[44px] flex items-center justify-center gap-3 py-2.5 px-4 rounded-lg bg-white hover:bg-slate-50 text-zinc-950 border border-slate-200 hover:border-blue-700 font-bold text-sm transition disabled:opacity-50"
+            className="w-full min-h-[42px] flex items-center justify-center gap-3 py-2.5 px-4 rounded-md bg-white hover:bg-slate-50 text-zinc-950 border border-slate-200 hover:border-blue-700 font-semibold text-sm transition-colors disabled:opacity-50"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -444,8 +444,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
 
           <div className="relative flex items-center justify-center">
             <div className="w-full border-t border-slate-200" />
-            <span className="px-3 text-[11px] font-semibold text-slate-400 bg-white uppercase tracking-wider whitespace-nowrap">
-              or continue with email
+            <span className="px-3 text-xs font-medium text-slate-400 bg-white whitespace-nowrap">
+              Or continue with email
             </span>
             <div className="w-full border-t border-slate-200" />
           </div>
@@ -453,7 +453,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
       )}
 
       {/* Mode Switcher Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-slate-100 border border-slate-200">
         <button
           type="button"
           onClick={() => {
@@ -461,7 +461,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             setErrorDetails(null);
             setInfoMsg(null);
           }}
-          className={`min-h-[36px] py-1.5 px-2 rounded-md text-xs font-bold transition whitespace-nowrap ${
+          className={`min-h-[36px] py-1.5 px-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
             mode === 'signin'
               ? 'bg-zinc-950 text-white'
               : 'text-slate-600 hover:text-zinc-950'
@@ -476,7 +476,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             setErrorDetails(null);
             setInfoMsg(null);
           }}
-          className={`min-h-[36px] py-1.5 px-2 rounded-md text-xs font-bold transition whitespace-nowrap ${
+          className={`min-h-[36px] py-1.5 px-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
             mode === 'signup'
               ? 'bg-zinc-950 text-white'
               : 'text-slate-600 hover:text-zinc-950'
@@ -491,13 +491,13 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             setErrorDetails(null);
             setInfoMsg(null);
           }}
-          className={`min-h-[36px] py-1.5 px-2 rounded-md text-xs font-bold transition whitespace-nowrap flex items-center justify-center gap-1 ${
+          className={`min-h-[36px] py-1.5 px-2 rounded text-xs font-semibold transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
             mode === 'otp-link'
               ? 'bg-zinc-950 text-white'
               : 'text-slate-600 hover:text-zinc-950'
           }`}
         >
-          <KeyRound className="w-3 h-3" />
+          <KeyRound className="w-3.5 h-3.5" />
           <span>Email OTP</span>
         </button>
       </div>
@@ -506,8 +506,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {(mode === 'signup' || mode === 'otp-link') && (
           <div className="animate-fade-up">
-            <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-              Display Name{' '}
+            <label className="block text-xs font-medium text-zinc-800 mb-1.5">
+              Display name{' '}
               {mode === 'otp-link' && <span className="text-slate-400 font-normal">(optional)</span>}
             </label>
             <div className="relative">
@@ -516,18 +516,18 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. PixelCrafter, DevSpeed"
+                placeholder="Username"
                 maxLength={80}
                 required={mode === 'signup'}
-                className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 transition"
+                className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               />
             </div>
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-zinc-800 mb-1.5">
-            Email Address
+          <label className="block text-xs font-medium text-zinc-800 mb-1.5">
+            Email address
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -538,7 +538,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               placeholder="name@domain.com"
               required
               autoComplete="email"
-              className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 transition"
+              className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
             />
           </div>
         </div>
@@ -546,7 +546,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         {(mode === 'signin' || mode === 'signup') && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-zinc-800">Password</label>
+              <label className="block text-xs font-medium text-zinc-800">Password</label>
               {mode === 'signin' && (
                 <button
                   type="button"
@@ -555,7 +555,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                     setErrorDetails(null);
                     setInfoMsg(null);
                   }}
-                  className="text-xs text-blue-700 hover:text-blue-800 font-semibold"
+                  className="text-xs text-blue-700 hover:text-blue-800 font-medium"
                 >
                   Forgot password?
                 </button>
@@ -567,11 +567,11 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'Min 6 characters' : 'Enter your password'}
+                placeholder={mode === 'signup' ? 'Minimum 6 characters' : 'Password'}
                 required
                 minLength={6}
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                className="w-full min-h-[42px] pl-10 pr-11 py-2 rounded-lg bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 transition"
+                className="w-full min-h-[42px] pl-10 pr-11 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
               />
               <button
                 type="button"
@@ -586,34 +586,33 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         )}
 
         {mode === 'otp-link' && (
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Firebase sends a verified one-tap sign-in link directly to your inbox or spam folder. No
-            password required.
+          <p className="text-xs text-slate-500 leading-relaxed">
+            A one-tap sign-in link will be sent to your inbox or spam folder. No password required.
           </p>
         )}
 
         {/* Error message card */}
         {errorDetails && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2 animate-fade-up">
-            <div className="flex items-start gap-2 font-semibold">
+          <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2 animate-fade-up">
+            <div className="flex items-start gap-2 font-medium">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorDetails.message}</span>
             </div>
             {errorDetails.tip && (
-              <div className="flex items-start gap-1.5 text-[11px] text-rose-700 pl-6">
+              <div className="flex items-start gap-1.5 text-xs text-rose-700 pl-6">
                 <HelpCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
                 <span>{errorDetails.tip}</span>
               </div>
             )}
             {isDomainError && currentHost && (
               <div className="pl-6 pt-1 flex flex-wrap items-center gap-2">
-                <code className="px-2 py-1 rounded bg-white border border-rose-200 font-mono text-[11px] text-zinc-950">
+                <code className="px-2 py-1 rounded bg-white border border-rose-200 font-mono text-xs text-zinc-950">
                   {currentHost}
                 </code>
                 <button
                   type="button"
                   onClick={handleCopyHost}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-semibold transition"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-medium transition-colors"
                 >
                   {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedHost ? 'Copied' : 'Copy Hostname'}</span>
@@ -625,7 +624,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
 
         {/* Info / Success message */}
         {infoMsg && (
-          <div className="flex items-start gap-2 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 animate-fade-up">
+          <div className="flex items-start gap-2 p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 animate-fade-up">
             <CheckCircle2 className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
             <span>{infoMsg}</span>
           </div>
@@ -635,7 +634,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition active:scale-[0.99] disabled:opacity-50"
+          className="w-full min-h-[42px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm transition-colors disabled:opacity-50"
         >
           <span>
             {submitting
@@ -643,9 +642,9 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               : mode === 'otp-link'
               ? 'Send One-Time Sign-In Link'
               : mode === 'signin'
-              ? 'Sign In to Hub'
+              ? 'Sign In'
               : mode === 'signup'
-              ? 'Create Member Account'
+              ? 'Create Account'
               : 'Send Password Reset Link'}
           </span>
           <ArrowRight className="w-4 h-4" />
@@ -658,7 +657,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
               setMode('signin');
               setErrorDetails(null);
             }}
-            className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-zinc-950 transition"
+            className="w-full py-2 text-xs font-medium text-slate-500 hover:text-zinc-950 transition-colors"
           >
             Back to Sign In
           </button>
@@ -671,7 +670,7 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           <button
             type="button"
             onClick={onOpenRules}
-            className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 hover:text-blue-700 font-semibold transition"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-blue-700 font-medium transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5 text-blue-700" />
             <span>Community Rules &amp; Code of Conduct</span>

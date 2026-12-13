@@ -215,28 +215,28 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {/* Header Strip */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
-            Real-Time Community Messaging
+          <p className="text-xs font-mono font-semibold text-blue-700">
+            Channels &amp; direct messages
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-black text-slate-950 tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
             {mode === 'chat' ? 'Live Community Lounge' : 'Private Direct Messages'}
           </h1>
           <p className="text-xs text-slate-600">
             {mode === 'chat'
-              ? 'Instant topic channels synced live across all connected members.'
+              ? 'Topic channels synced across connected members.'
               : 'Private 1-on-1 conversations visible only to you and the recipient.'}
           </p>
         </div>
 
         {/* Mode Toggle */}
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200 w-fit">
+        <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 border border-slate-200 w-fit">
           <button
             type="button"
             onClick={() => switchMode('chat')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
               mode === 'chat'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-950'
+                ? 'bg-blue-700 text-white'
+                : 'text-slate-600 hover:text-zinc-950'
             }`}
           >
             <Hash className="w-3.5 h-3.5" />
@@ -245,16 +245,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
           <button
             type="button"
             onClick={() => switchMode('dms')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
               mode === 'dms'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-950'
+                ? 'bg-blue-700 text-white'
+                : 'text-slate-600 hover:text-zinc-950'
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
             <span>Direct Messages</span>
             {dmThreads.length > 0 && (
-              <span className="font-mono text-[10px] opacity-85">({dmThreads.length})</span>
+              <span className="font-mono text-xs tabular-nums opacity-85">({dmThreads.length})</span>
             )}
           </button>
         </div>
@@ -262,16 +262,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
       {/* Guest Gate: Can browse website, must sign in to chat or send DMs */}
       {!user ? (
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-sm p-8 sm:p-12 text-center space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
+        <div className="rounded-lg border border-slate-200 bg-white p-8 sm:p-12 text-center space-y-5">
+          <div className="w-12 h-12 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center mx-auto">
+            <Lock className="w-5 h-5" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="font-display text-xl font-black text-slate-950">
+            <h2 className="font-display text-xl font-bold text-zinc-950">
               Sign In to Chat &amp; Message
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              You can browse projects, announcements, and releases freely. Create a free account or
+              You can browse projects, announcements, and releases freely. Create an account or
               sign in with Google or Email OTP to join live channels and private DMs.
             </p>
           </div>
@@ -279,7 +279,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <button
               type="button"
               onClick={openAuth}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 transition"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
               <MessageSquare className="w-4 h-4" />
               <span>Sign In to Unlock Chat</span>
@@ -287,16 +287,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         </div>
       ) : (
-      <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[640px]">
+      <div className="rounded-lg border border-slate-200 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[640px]">
         {/* Left Navigation Column */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 p-3 sm:p-4 flex flex-col justify-between gap-3 sm:gap-6 bg-slate-50/70">
+        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 p-3 sm:p-4 flex flex-col justify-between gap-3 sm:gap-6 bg-slate-50">
           {mode === 'chat' ? (
             <div className="space-y-2.5 sm:space-y-4">
               <div className="hidden lg:flex items-center justify-between px-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-semibold text-slate-500">
                   Channels
                 </span>
-                <span className="text-[11px] font-mono text-slate-400">{CHANNELS.length}</span>
+                <span className="text-xs font-mono tabular-nums text-slate-400">{CHANNELS.length}</span>
               </div>
               <div className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
                 {CHANNELS.map((ch) => {
@@ -309,13 +309,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         setActiveChannel(ch.id);
                         setReplyTarget(null);
                       }}
-                      className={`lg:w-full min-h-[42px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left transition whitespace-nowrap shrink-0 ${
+                      className={`lg:w-full min-h-[40px] flex items-center gap-2.5 px-3.5 py-2 rounded-md text-left transition-colors whitespace-nowrap shrink-0 ${
                         active
-                          ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-600/20'
-                          : 'text-slate-700 hover:text-slate-950 hover:bg-white border border-transparent'
+                          ? 'bg-blue-700 text-white font-semibold'
+                          : 'text-slate-700 hover:text-zinc-950 hover:bg-white border border-transparent'
                       }`}
                     >
-                      <Hash className={`w-4 h-4 shrink-0 ${active ? 'text-sky-200' : 'text-slate-400'}`} />
+                      <Hash className={`w-4 h-4 shrink-0 ${active ? 'text-blue-200' : 'text-slate-400'}`} />
                       <div className="min-w-0">
                         <span className="text-xs truncate block">{ch.label}</span>
                       </div>
@@ -327,14 +327,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-xs font-semibold text-slate-600">
                   Direct Messages
                 </span>
                 {user && (
                   <button
                     type="button"
                     onClick={() => setIsNewDMOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-600 text-[11px] font-bold transition"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold transition-colors"
                   >
                     <Plus className="w-3 h-3" />
                     <span>New DM</span>
@@ -343,7 +343,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </div>
 
               {!user ? (
-                <div className="p-4 rounded-2xl bg-white border border-slate-200 text-center space-y-3">
+                <div className="p-4 rounded-lg bg-white border border-slate-200 text-center space-y-3">
                   <Lock className="w-6 h-6 text-slate-400 mx-auto" />
                   <p className="text-xs text-slate-600">
                     Sign in to view or start private direct messages.
@@ -351,19 +351,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   <button
                     type="button"
                     onClick={openAuth}
-                    className="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+                    className="w-full py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                   >
                     Sign In
                   </button>
                 </div>
               ) : dmThreads.length === 0 ? (
-                <div className="p-4 rounded-2xl bg-white border border-slate-200 text-center space-y-3">
+                <div className="p-4 rounded-lg bg-white border border-slate-200 text-center space-y-3">
                   <MessageSquare className="w-6 h-6 text-slate-400 mx-auto" />
                   <p className="text-xs text-slate-600">No direct message threads yet.</p>
                   <button
                     type="button"
                     onClick={() => setIsNewDMOpen(true)}
-                    className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                    className="w-full py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                   >
                     Message a Member
                   </button>
@@ -378,9 +378,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         key={thread.id}
                         type="button"
                         onClick={() => setActiveThreadId(thread.id)}
-                        className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition ${
+                        className={`w-full flex items-center gap-3 p-2.5 rounded-md text-left transition-colors ${
                           active
-                            ? 'bg-blue-50 border border-blue-200 text-slate-950'
+                            ? 'bg-blue-50 border border-blue-200 text-zinc-950'
                             : 'text-slate-700 hover:bg-white border border-transparent'
                         }`}
                       >
@@ -388,20 +388,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           src={partner.avatar}
                           name={partner.name}
                           sizeClass="w-9 h-9 text-xs"
-                          className="rounded-xl shrink-0"
+                          className="rounded-md shrink-0"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-bold text-slate-950 truncate">{partner.name}</p>
+                            <p className="text-xs font-bold text-zinc-950 truncate">{partner.name}</p>
                             {thread.lastMessageAt && (
-                              <span className="text-[10px] text-slate-400 shrink-0 font-mono">
+                              <span className="text-xs text-slate-400 shrink-0 font-mono tabular-nums">
                                 {new Date(thread.lastMessageAt).toLocaleDateString()}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-2 mt-0.5">
                             <RoleBadge role={partner.role} size="xs" />
-                            <p className="text-[11px] text-slate-500 truncate">
+                            <p className="text-xs text-slate-500 truncate">
                               {thread.lastMessage || 'Open conversation'}
                             </p>
                           </div>
@@ -416,15 +416,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
           {/* Member Directory Quick Access */}
           {user && (
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 tabular-nums">
               <span className="flex items-center gap-1.5 font-medium">
-                <Users className="w-3.5 h-3.5 text-blue-600" />
-                <span>{publicProfiles.length} Members Online</span>
+                <Users className="w-3.5 h-3.5 text-blue-700" />
+                <span>{publicProfiles.length} Members</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsNewDMOpen(true)}
-                className="text-blue-600 hover:text-blue-800 font-bold"
+                className="text-blue-700 hover:text-blue-800 font-semibold"
               >
                 Directory
               </button>
@@ -439,12 +439,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
             {mode === 'chat' ? (
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <Hash className="w-4 h-4 text-blue-600 shrink-0" />
-                  <h2 className="font-display text-sm font-extrabold text-slate-950 truncate">
+                  <Hash className="w-4 h-4 text-blue-700 shrink-0" />
+                  <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
                     #{currentChannelInfo.label}
                   </h2>
                 </div>
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                <p className="text-xs text-slate-500 truncate mt-0.5">
                   {currentChannelInfo.topic}
                 </p>
               </div>
@@ -457,17 +457,17 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       src={partner.avatar}
                       name={partner.name}
                       sizeClass="w-9 h-9 text-xs"
-                      className="rounded-xl shrink-0"
+                      className="rounded-md shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h2 className="font-display text-sm font-extrabold text-slate-950 truncate">
+                        <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
                           {partner.name}
                         </h2>
                         <RoleBadge role={partner.role} size="xs" />
                       </div>
-                      <p className="text-[11px] text-slate-500">
-                        Private End-to-End Direct Message
+                      <p className="text-xs text-slate-500">
+                        Private Direct Message
                       </p>
                     </div>
                   </div>
@@ -475,8 +475,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
               })()
             ) : (
               <div>
-                <h2 className="font-display text-sm font-extrabold text-slate-950">Direct Messages</h2>
-                <p className="text-[11px] text-slate-500">
+                <h2 className="font-display text-sm font-bold text-zinc-950">Direct Messages</h2>
+                <p className="text-xs text-slate-500">
                   Select a member to start a private conversation
                 </p>
               </div>
@@ -486,7 +486,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewDMOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 transition shrink-0"
+                className="px-3 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-700 transition-colors shrink-0"
               >
                 + New Chat
               </button>
@@ -494,16 +494,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {/* Messages Stream */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-gradient-to-b from-[#fbfdff] to-white">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-white">
             {mode === 'chat' ? (
               channelMessages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
                   <Hash className="w-8 h-8 text-blue-300" />
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-zinc-900">
                     No messages in #{currentChannelInfo.label} yet
                   </p>
                   <p className="text-xs text-slate-500">
-                    Be the first to say hello or ask a question in this channel!
+                    Send a message to start the conversation.
                   </p>
                 </div>
               ) : (
@@ -514,10 +514,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   return (
                     <div
                       key={msg.id}
-                      className={`group flex items-start gap-3 p-3 rounded-2xl transition border ${
+                      className={`group flex items-start gap-3 p-3 rounded-lg transition-colors border ${
                         isMine
-                          ? 'bg-blue-50/40 border-blue-100/80 hover:bg-blue-50/70'
-                          : 'bg-white border-slate-100 hover:border-slate-200 hover:bg-slate-50/50'
+                          ? 'bg-blue-50/40 border-blue-100 hover:bg-blue-50/70'
+                          : 'bg-white border-slate-100 hover:border-slate-200 hover:bg-slate-50/60'
                       }`}
                     >
                       <button
@@ -540,16 +540,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           src={msg.senderAvatar}
                           name={msg.senderName}
                           sizeClass="w-9 h-9 text-xs"
-                          className="rounded-xl shadow-2xs"
+                          className="rounded-md"
                         />
                       </button>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-bold text-slate-950">{msg.senderName}</span>
+                          <span className="font-bold text-zinc-950">{msg.senderName}</span>
                           <RoleBadge role={msg.senderRole} size="xs" />
                           <span className="text-slate-300">·</span>
-                          <span className="text-[11px] font-mono text-slate-400">
+                          <span className="text-xs font-mono tabular-nums text-slate-400">
                             {new Date(msg.createdAt).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -558,7 +558,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </div>
 
                         {msg.replyToPreview && (
-                          <div className="mt-1 mb-1.5 pl-2.5 border-l-2 border-blue-400 text-[11px] text-slate-500 truncate bg-slate-50/60 py-0.5 rounded-r">
+                          <div className="mt-1 mb-1.5 pl-2.5 border-l-2 border-blue-400 text-xs text-slate-500 truncate bg-slate-50 py-0.5 rounded-r">
                             Replying to: {msg.replyToPreview}
                           </div>
                         )}
@@ -568,7 +568,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </p>
                       </div>
 
-                      <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-1 transition shrink-0">
+                      <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-1 transition-opacity shrink-0">
                         {user && (
                           <button
                             type="button"
@@ -578,7 +578,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 preview: `${msg.senderName}: ${msg.content.slice(0, 80)}`,
                               })
                             }
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                            className="p-1.5 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                             title="Reply"
                           >
                             <Reply className="w-3.5 h-3.5" />
@@ -595,7 +595,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 role: msg.senderRole,
                               })
                             }
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                            className="p-1.5 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                             title={`Direct message ${msg.senderName}`}
                           >
                             <Mail className="w-3.5 h-3.5" />
@@ -611,7 +611,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 'chat'
                               )
                             }
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                             title="Report message"
                           >
                             <Flag className="w-3.5 h-3.5" />
@@ -621,7 +621,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           <button
                             type="button"
                             onClick={() => deleteChannelMessage(activeChannel, msg.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                             title="Delete message"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -635,11 +635,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
             ) : !user ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-3">
                 <Lock className="w-8 h-8 text-slate-300" />
-                <p className="text-sm font-bold text-slate-950">Sign in for Private Direct Messages</p>
+                <p className="text-sm font-bold text-zinc-950">Sign in for Private Direct Messages</p>
                 <button
                   type="button"
                   onClick={openAuth}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+                  className="px-5 py-2.5 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
                 >
                   Sign In to Obsidiuss Hub
                 </button>
@@ -647,13 +647,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
             ) : !activeThread ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-slate-500">
                 <Mail className="w-8 h-8 text-slate-300" />
-                <p className="text-sm font-semibold text-slate-800">
+                <p className="text-sm font-semibold text-zinc-800">
                   Select a member to start messaging
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsNewDMOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                  className="px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
                 >
                   Browse Member Directory
                 </button>
@@ -661,7 +661,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             ) : dmMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
                 <Mail className="w-8 h-8 text-blue-300" />
-                <p className="text-sm font-bold text-slate-900">Private Thread Started</p>
+                <p className="text-sm font-bold text-zinc-900">Private Thread Started</p>
                 <p className="text-xs text-slate-500">
                   Send your first message below. Only you and the recipient can read this conversation.
                 </p>
@@ -675,10 +675,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`group relative max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-xs ${
+                      className={`group relative max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-lg text-xs sm:text-sm leading-relaxed ${
                         isMine
-                          ? 'bg-blue-700 text-white rounded-br-sm'
-                          : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
+                          ? 'bg-blue-700 text-white'
+                          : 'bg-white border border-slate-200 text-zinc-900'
                       }`}
                     >
                       <p className="whitespace-pre-wrap break-words">{msg.content}</p>
@@ -686,14 +686,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         <button
                           type="button"
                           onClick={() => deleteDMMessage(activeThread.id, msg.id)}
-                          className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-2 -right-2 p-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 hover:text-rose-600 transition"
+                          className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-2 -right-2 p-1.5 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-rose-600 transition-opacity"
                           title="Delete message"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
                       )}
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400 mt-1 px-1">
+                    <span className="text-xs font-mono tabular-nums text-slate-400 mt-1 px-1">
                       {msg.senderName} ·{' '}
                       {new Date(msg.createdAt).toLocaleTimeString([], {
                         hour: '2-digit',
@@ -710,14 +710,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {/* Composer Footer */}
           <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-white">
             {!user ? (
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-md bg-slate-50 border border-slate-200">
                 <span className="text-xs text-slate-600">
-                  Sign in to participate in real-time chat and direct messages.
+                  Sign in to participate in live chat and direct messages.
                 </span>
                 <button
                   type="button"
                   onClick={openAuth}
-                  className="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition shrink-0"
+                  className="px-4 py-1.5 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors shrink-0"
                 >
                   Sign In
                 </button>
@@ -730,12 +730,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <form onSubmit={handleSend} className="space-y-2">
                 {/* Reply Indicator */}
                 {replyTarget && mode === 'chat' && (
-                  <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-800 animate-fade-up">
+                  <div className="flex items-center justify-between px-3 py-1.5 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-800 animate-fade-up">
                     <span className="truncate">Replying to: {replyTarget.preview}</span>
                     <button
                       type="button"
                       onClick={() => setReplyTarget(null)}
-                      className="p-0.5 text-blue-600 hover:text-blue-900"
+                      className="p-0.5 text-blue-700 hover:text-blue-900"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -749,16 +749,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     onChange={(e) => setComposerText(e.target.value)}
                     placeholder={
                       mode === 'chat'
-                        ? `Message #${currentChannelInfo.label} as ${profile?.displayName || 'Member'}...`
-                        : 'Write a private message...'
+                        ? `Message #${currentChannelInfo.label} as ${profile?.displayName || 'Member'}`
+                        : 'Write a private message'
                     }
                     maxLength={mode === 'chat' ? 1000 : 2000}
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs sm:text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition"
+                    className="flex-1 px-4 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs sm:text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
                   />
                   <button
                     type="submit"
                     disabled={sending || !composerText.trim()}
-                    className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-40 shrink-0 active:scale-98"
+                    className="flex items-center gap-1.5 px-5 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-40 shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
@@ -774,24 +774,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {/* Member Directory / New DM Modal */}
       {isNewDMOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
           onClick={() => setIsNewDMOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white text-slate-800 overflow-hidden shadow-2xl animate-modal-pop"
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white text-slate-800 overflow-hidden shadow-lg animate-modal-pop"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="font-display text-sm font-bold text-slate-950">Start Direct Message</h3>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="font-display text-sm font-bold text-zinc-950">Start Direct Message</h3>
+                <p className="text-xs text-slate-500">
                   Select a verified member to chat privately
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsNewDMOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition"
+                className="p-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-zinc-950 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -804,8 +804,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   type="text"
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
-                  placeholder="Search members by name or role..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                  placeholder="Search members by name or role"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
                 />
               </div>
             </div>
@@ -814,7 +814,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               {filteredMembers.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500">
                   {publicProfiles.length <= 1
-                    ? 'No other members have joined yet. Share Obsidiuss Hub with friends!'
+                    ? 'No other members have joined yet.'
                     : 'No members matched your search.'}
                 </div>
               ) : (
@@ -823,23 +823,23 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     key={member.uid}
                     type="button"
                     onClick={() => handleStartDM(member)}
-                    className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-blue-50/70 border border-transparent hover:border-blue-200 text-left transition"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-md hover:bg-blue-50/70 border border-transparent hover:border-blue-200 text-left transition-colors"
                   >
                     <UserAvatar
                       src={member.photoURL}
                       name={member.displayName}
                       sizeClass="w-9 h-9 text-xs"
-                      className="rounded-xl shrink-0"
+                      className="rounded-md shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-slate-900 truncate">
+                        <p className="text-xs font-bold text-zinc-950 truncate">
                           {member.displayName}
                         </p>
                         <RoleBadge role={member.role} size="xs" />
                       </div>
                       {member.bio && (
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <p className="text-xs text-slate-500 truncate mt-0.5">
                           {member.bio}
                         </p>
                       )}

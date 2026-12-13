@@ -25,7 +25,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
         return {
           label: 'Creator',
           icon: Crown,
-          container: 'bg-zinc-950 text-white border-zinc-950 font-bold',
+          container: 'bg-zinc-950 text-white border-zinc-950 font-semibold',
           iconColor: 'text-blue-400',
         };
       case 'admin':
@@ -33,7 +33,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
         return {
           label: 'Admin',
           icon: Shield,
-          container: 'bg-blue-700 text-white border-blue-700 font-bold',
+          container: 'bg-blue-700 text-white border-blue-700 font-semibold',
           iconColor: 'text-white',
         };
       case 'moderator':
@@ -41,7 +41,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
         return {
           label: 'Moderator',
           icon: ShieldCheck,
-          container: 'bg-blue-50 text-blue-800 border-blue-200 font-bold',
+          container: 'bg-blue-50 text-blue-800 border-blue-200 font-semibold',
           iconColor: 'text-blue-700',
         };
       case 'developer':
@@ -57,7 +57,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
         return {
           label: 'VIP',
           icon: Star,
-          container: 'bg-blue-600 text-white border-blue-600 font-bold',
+          container: 'bg-blue-700 text-white border-blue-700 font-semibold',
           iconColor: 'text-white',
         };
       case 'member':
@@ -76,14 +76,14 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({
 
   const sizeStyle =
     size === 'xs'
-      ? 'text-[10px] px-1.5 py-0.5 gap-1'
+      ? 'text-xs px-1.5 py-0.5 gap-1'
       : size === 'md'
       ? 'text-xs px-2.5 py-1 gap-1.5'
-      : 'text-[11px] px-2 py-0.5 gap-1.5';
+      : 'text-xs px-2 py-0.5 gap-1.5';
 
   return (
     <span
-      className={`inline-flex items-center tracking-tight border rounded-md uppercase ${config.container} ${sizeStyle} ${className}`}
+      className={`inline-flex items-center border rounded ${config.container} ${sizeStyle} ${className}`}
     >
       {showIcon && <Icon className={`w-3 h-3 shrink-0 ${config.iconColor}`} />}
       <span>{config.label}</span>

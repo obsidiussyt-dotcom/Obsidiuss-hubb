@@ -12,19 +12,35 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isVerified() {
-      // Both Google and Email authenticated users enjoy equal permissions across the hub
+      // Standard community interactions remain accessible to signed-in members
       return isSignedIn();
     }
 
+    function isPrimaryCreator() {
+      return isEmailVerified() &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email.lower() == 'obsidiussyt@gmail.com';
+    }
+
     function isAdmin() {
-      return isSignedIn() && (
-        (
-          ('email' in request.auth.token) &&
-          request.auth.token.email.lower() == 'obsidiussyt@gmail.com'
-        ) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      return isPrimaryCreator() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active != false
       );
+    }
+
+    function hasValidAuthorRole(role) {
+      return role == 'Member' || (
+        role in ['Developer', 'VIP', 'Moderator'] &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role
+      ) || isAdmin();
     }
 
     function isValidId(id) {
@@ -33,6 +49,18 @@ service cloud.firestore {
 
     function isValidThreadId(id) {
       return id is string && id.size() > 0 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSafeHttpUrl(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen && val.matches('^https?://.*');
+    }
+
+    function isSafeOptionalUrlOrImage(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 ||
+        val.matches('^https?://.*') ||
+        val.matches('^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$')
+      );
     }
 
     function incoming() {
@@ -44,85 +72,185 @@ service cloud.firestore {
     }
 
     function isValidResource(data) {
-      return data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+      return data.keys().hasAll(['title', 'description', 'category', 'version', 'downloadUrl', 'authorId']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'description', 'category', 'version', 'downloadUrl',
+               'mirrorUrl', 'thumbnailUrl', 'fileSize', 'downloadsCount', 'rating',
+               'ratingCount', 'featured', 'changelog', 'requirements', 'tags',
+               'authorId', 'authorName', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
              data.description is string && data.description.size() <= 5000 &&
              data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
              data.version is string && data.version.size() > 0 && data.version.size() <= 30 &&
-             data.downloadUrl is string && data.downloadUrl.size() > 0 && data.downloadUrl.size() <= 1000 &&
-             data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128;
+             isSafeHttpUrl(data.downloadUrl, 1000) &&
+             (!('mirrorUrl' in data) || data.mirrorUrl.size() == 0 || isSafeHttpUrl(data.mirrorUrl, 1000)) &&
+             (!('thumbnailUrl' in data) || isSafeOptionalUrlOrImage(data.thumbnailUrl, 200000)) &&
+             (!('fileSize' in data) || (data.fileSize is string && data.fileSize.size() <= 30)) &&
+             (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 3000)) &&
+             (!('requirements' in data) || (data.requirements is string && data.requirements.size() <= 1000)) &&
+              (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
+              (!('featured' in data) || data.featured is bool) &&
+              (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
+              (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+              (!('ratingCount' in data) || (data.ratingCount is number && data.ratingCount >= 0)) &&
+              (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100)) &&
+              (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
+              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128;
     }
 
     function isValidRating(data) {
-      return data.resourceId is string && data.resourceId.size() > 0 && data.resourceId.size() <= 128 &&
+      return data.keys().hasAll(['resourceId', 'userId', 'userName', 'stars']) &&
+             data.keys().hasOnly(['id', 'resourceId', 'userId', 'userName', 'userAvatar', 'stars', 'review', 'createdAt', 'updatedAt']) &&
+             data.resourceId is string && data.resourceId.size() > 0 && data.resourceId.size() <= 128 &&
              data.userId is string && data.userId == request.auth.uid &&
              data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100 &&
              data.stars is number && data.stars >= 1 && data.stars <= 5 &&
              (!('review' in data) || (data.review is string && data.review.size() <= 500)) &&
-             (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 200000));
+             (!('userAvatar' in data) || isSafeOptionalUrlOrImage(data.userAvatar, 200000));
     }
 
     function isValidProject(data) {
-      return data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+      return data.keys().hasAll(['title', 'tagline', 'description', 'category']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'tagline', 'description', 'category', 'bannerUrl',
+               'demoUrl', 'githubUrl', 'downloadUrl', 'featured', 'stars', 'status',
+               'tags', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
              data.tagline is string && data.tagline.size() > 0 && data.tagline.size() <= 200 &&
              data.description is string && data.description.size() <= 5000 &&
-             data.category is string && data.category.size() > 0 && data.category.size() <= 50;
+             data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+             (!('bannerUrl' in data) || isSafeOptionalUrlOrImage(data.bannerUrl, 200000)) &&
+             (!('demoUrl' in data) || data.demoUrl.size() == 0 || isSafeHttpUrl(data.demoUrl, 1000)) &&
+             (!('githubUrl' in data) || data.githubUrl.size() == 0 || isSafeHttpUrl(data.githubUrl, 1000)) &&
+             (!('downloadUrl' in data) || data.downloadUrl.size() == 0 || isSafeHttpUrl(data.downloadUrl, 1000)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
+             (!('stars' in data) || (data.stars is number && data.stars >= 0)) &&
+             (!('status' in data) || (data.status is string && data.status.size() <= 40)) &&
+             (!('featured' in data) || data.featured is bool);
     }
 
     function isValidAnnouncement(data) {
-      return data.title is string && data.title.size() > 0 && data.title.size() <= 150 &&
+      return data.keys().hasAll(['title', 'content', 'category', 'authorId']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'content', 'excerpt', 'category', 'pinned',
+               'authorId', 'authorName', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 150 &&
              data.content is string && data.content.size() > 0 && data.content.size() <= 10000 &&
+             (!('excerpt' in data) || (data.excerpt is string && data.excerpt.size() <= 300)) &&
              data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+             (!('pinned' in data) || data.pinned is bool) &&
              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128;
     }
 
     function isValidDiscussion(data) {
-      return data.title is string && data.title.size() > 0 && data.title.size() <= 150 &&
+      return data.keys().hasAll(['title', 'content', 'category', 'authorId', 'authorName']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'content', 'category', 'authorId', 'authorName',
+               'authorAvatar', 'authorRole', 'likesCount', 'repliesCount', 'tags',
+               'pinned', 'locked', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 150 &&
              data.content is string && data.content.size() > 0 && data.content.size() <= 6000 &&
              data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
-             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100;
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100 &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
+             (!('authorAvatar' in data) || isSafeOptionalUrlOrImage(data.authorAvatar, 200000)) &&
+             (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 40)) &&
+             (!('pinned' in data) || data.pinned is bool) &&
+             (!('locked' in data) || data.locked is bool) &&
+             (!('likesCount' in data) || (data.likesCount is number && data.likesCount >= 0)) &&
+             (!('repliesCount' in data) || (data.repliesCount is number && data.repliesCount >= 0));
     }
 
     function isValidComment(data) {
-      return data.discussionId is string && data.discussionId.size() > 0 && data.discussionId.size() <= 128 &&
+      return data.keys().hasAll(['discussionId', 'authorId', 'authorName', 'content']) &&
+             data.keys().hasOnly([
+               'id', 'discussionId', 'authorId', 'authorName', 'authorAvatar',
+               'authorRole', 'content', 'likesCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.discussionId is string && data.discussionId.size() > 0 && data.discussionId.size() <= 128 &&
              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
              data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100 &&
-             data.content is string && data.content.size() > 0 && data.content.size() <= 2000;
+             data.content is string && data.content.size() > 0 && data.content.size() <= 2000 &&
+             (!('authorAvatar' in data) || isSafeOptionalUrlOrImage(data.authorAvatar, 200000)) &&
+             (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 40)) &&
+             (!('likesCount' in data) || (data.likesCount is number && data.likesCount >= 0));
     }
 
     function isValidCategory(data) {
-      return data.slug is string && data.slug.size() > 0 && data.slug.size() <= 50 &&
-             data.name is string && data.name.size() > 0 && data.name.size() <= 80;
+      return data.keys().hasAll(['slug', 'name']) &&
+             data.keys().hasOnly(['id', 'slug', 'name', 'description', 'createdAt', 'updatedAt']) &&
+             data.slug is string && data.slug.size() > 0 && data.slug.size() <= 50 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300));
     }
 
     function isValidUserProfile(data) {
-      return data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80 &&
-             data.role is string && data.role.size() > 0 && data.role.size() <= 40 &&
-             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 200000)) &&
-             (!('bio' in data) || (data.bio is string && data.bio.size() <= 600));
+      return data.keys().hasAll(['displayName', 'role']) &&
+             data.keys().hasOnly([
+               'uid', 'displayName', 'email', 'photoURL', 'role', 'bio',
+               'discordHandle', 'youtubeHandle', 'downloadsCount', 'downloadActivity',
+               'joinedAt', 'updatedAt', 'bookmarks'
+             ]) &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80 &&
+             data.role in ['Creator', 'Admin', 'Developer', 'VIP', 'Moderator', 'Member'] &&
+             (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('photoURL' in data) || isSafeOptionalUrlOrImage(data.photoURL, 200000)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
+             (!('discordHandle' in data) || (data.discordHandle is string && data.discordHandle.size() <= 80)) &&
+             (!('youtubeHandle' in data) || (data.youtubeHandle is string && data.youtubeHandle.size() <= 80)) &&
+             (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
+             (!('joinedAt' in data) || (data.joinedAt is string && data.joinedAt.size() <= 50)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+             (!('bookmarks' in data) || (data.bookmarks is list && data.bookmarks.size() <= 200)) &&
+             (!('downloadActivity' in data) || (data.downloadActivity is list && data.downloadActivity.size() <= 50));
     }
 
     function isValidPublicProfile(data) {
       return !('email' in data) &&
+             data.keys().hasAll(['uid', 'displayName', 'role']) &&
+             data.keys().hasOnly([
+               'uid', 'displayName', 'photoURL', 'role', 'bio',
+               'discordHandle', 'youtubeHandle', 'updatedAt'
+             ]) &&
              data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
              data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80 &&
-             data.role is string && data.role.size() > 0 && data.role.size() <= 40 &&
-             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 200000)) &&
-             (!('bio' in data) || (data.bio is string && data.bio.size() <= 600));
+             data.role in ['Creator', 'Admin', 'Developer', 'VIP', 'Moderator', 'Member'] &&
+             (!('photoURL' in data) || isSafeOptionalUrlOrImage(data.photoURL, 200000)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
+             (!('discordHandle' in data) || (data.discordHandle is string && data.discordHandle.size() <= 80)) &&
+             (!('youtubeHandle' in data) || (data.youtubeHandle is string && data.youtubeHandle.size() <= 80)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
     }
 
     function isValidChatMessage(data) {
-      return data.channelId is string && data.channelId.size() > 0 && data.channelId.size() <= 40 &&
+      return data.keys().hasAll(['channelId', 'senderId', 'senderName', 'senderRole', 'content', 'createdAt']) &&
+             data.keys().hasOnly([
+               'id', 'channelId', 'senderId', 'senderName', 'senderAvatar',
+               'senderRole', 'content', 'replyToId', 'replyToPreview', 'createdAt'
+             ]) &&
+             data.channelId is string && data.channelId.size() > 0 && data.channelId.size() <= 40 &&
              data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 128 &&
              data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 80 &&
              data.senderRole is string && data.senderRole.size() > 0 && data.senderRole.size() <= 40 &&
              data.content is string && data.content.size() > 0 && data.content.size() <= 1000 &&
-             (!('senderAvatar' in data) || (data.senderAvatar is string && data.senderAvatar.size() <= 200000)) &&
+             (!('senderAvatar' in data) || isSafeOptionalUrlOrImage(data.senderAvatar, 200000)) &&
              (!('replyToPreview' in data) || (data.replyToPreview is string && data.replyToPreview.size() <= 160));
     }
 
     function isValidDMThread(data) {
-      return data.participantIds is list && data.participantIds.size() == 2 &&
+      return data.keys().hasAll(['participantIds', 'createdAt']) &&
+             data.keys().hasOnly([
+               'id', 'participantIds', 'participantNames', 'participantAvatars',
+               'lastMessage', 'lastSenderId', 'lastMessageAt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
              data.participantIds[0] is string && data.participantIds[1] is string &&
              data.participantIds[0] != data.participantIds[1] &&
              (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 400)) &&
@@ -130,7 +258,9 @@ service cloud.firestore {
     }
 
     function isValidDMMessage(data) {
-      return data.threadId is string && data.threadId.size() > 0 && data.threadId.size() <= 260 &&
+      return data.keys().hasAll(['threadId', 'senderId', 'senderName', 'content', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'threadId', 'senderId', 'senderName', 'content', 'createdAt']) &&
+             data.threadId is string && data.threadId.size() > 0 && data.threadId.size() <= 260 &&
              data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 128 &&
              data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 80 &&
              data.content is string && data.content.size() > 0 && data.content.size() <= 2000;
@@ -143,36 +273,100 @@ service cloud.firestore {
     }
 
     function isValidReel(data) {
-      return data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+      return data.keys().hasAll(['title', 'category', 'videoUrl', 'authorId', 'authorName']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'caption', 'category', 'videoUrl', 'thumbnailUrl',
+               'authorId', 'authorName', 'authorAvatar', 'authorRole',
+               'likesCount', 'commentsCount', 'viewsCount', 'featured',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
              (!('caption' in data) || (data.caption is string && data.caption.size() <= 500)) &&
              data.category is string && data.category.size() > 0 && data.category.size() <= 40 &&
-             data.videoUrl is string && data.videoUrl.size() > 0 && data.videoUrl.size() <= 1500 &&
-             (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1500)) &&
+             isSafeHttpUrl(data.videoUrl, 1500) &&
+             (!('thumbnailUrl' in data) || isSafeOptionalUrlOrImage(data.thumbnailUrl, 1500)) &&
              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
              data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100 &&
-             (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 200000));
+             (!('authorAvatar' in data) || isSafeOptionalUrlOrImage(data.authorAvatar, 200000)) &&
+             (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 40)) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('likesCount' in data) || (data.likesCount is number && data.likesCount >= 0)) &&
+             (!('commentsCount' in data) || (data.commentsCount is number && data.commentsCount >= 0)) &&
+             (!('viewsCount' in data) || (data.viewsCount is number && data.viewsCount >= 0));
     }
 
     function isValidReelComment(data) {
-      return data.reelId is string && data.reelId.size() > 0 && data.reelId.size() <= 128 &&
+      return data.keys().hasAll(['reelId', 'authorId', 'authorName', 'content']) &&
+             data.keys().hasOnly([
+               'id', 'reelId', 'authorId', 'authorName', 'authorAvatar',
+               'authorRole', 'content', 'createdAt'
+             ]) &&
+             data.reelId is string && data.reelId.size() > 0 && data.reelId.size() <= 128 &&
              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
              data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100 &&
              data.content is string && data.content.size() > 0 && data.content.size() <= 500 &&
-             (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 200000));
+             (!('authorAvatar' in data) || isSafeOptionalUrlOrImage(data.authorAvatar, 200000)) &&
+             (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 40));
     }
 
     function isValidFeedback(data) {
-      return data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'status']) &&
+             data.keys().hasOnly(['id', 'name', 'email', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
              data.email is string && data.email.size() > 0 && data.email.size() <= 120 &&
              data.subject is string && data.subject.size() > 0 && data.subject.size() <= 150 &&
-             data.message is string && data.message.size() > 0 && data.message.size() <= 3000;
+             data.message is string && data.message.size() > 0 && data.message.size() <= 3000 &&
+             data.status in ['new', 'reviewed', 'resolved'];
     }
 
     function isValidReport(data) {
-      return data.targetType is string && data.targetType.size() > 0 && data.targetType.size() <= 40 &&
+      return data.keys().hasAll(['targetType', 'targetId', 'reason', 'reporterId', 'status']) &&
+             data.keys().hasOnly([
+               'id', 'targetType', 'targetId', 'reason', 'details',
+               'reporterId', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.targetType is string && data.targetType.size() > 0 && data.targetType.size() <= 40 &&
              data.targetId is string && data.targetId.size() > 0 && data.targetId.size() <= 128 &&
              data.reason is string && data.reason.size() > 0 && data.reason.size() <= 100 &&
-             data.reporterId is string && data.reporterId.size() > 0 && data.reporterId.size() <= 128;
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000)) &&
+             data.reporterId is string && data.reporterId.size() > 0 && data.reporterId.size() <= 128 &&
+             data.status in ['pending', 'reviewed', 'resolved', 'dismissed'];
+    }
+
+    function isValidSiteAnalytics(data) {
+      return data.keys().hasAll(['totalVisits']) &&
+             data.keys().hasOnly(['totalVisits', 'updatedAt']) &&
+             data.totalVisits is number && data.totalVisits >= 1 &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.keys().hasOnly(['uid', 'email', 'role', 'active', 'addedBy', 'addedAt', 'updatedAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
+             data.role in ['Creator', 'Admin'] &&
+             (!('active' in data) || data.active is bool) &&
+             (!('addedBy' in data) || (data.addedBy is string && data.addedBy.size() <= 128)) &&
+             (!('addedAt' in data) || (data.addedAt is string && data.addedAt.size() <= 50)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'actorEmail', 'action', 'targetType', 'createdAt']) &&
+             data.keys().hasOnly([
+               'id', 'actorId', 'actorEmail', 'actorName',
+               'action', 'targetType', 'targetId', 'details', 'createdAt'
+             ]) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.actorId is string && data.actorId.size() > 0 && data.actorId.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() > 0 && data.actorEmail.size() <= 150 &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 100)) &&
+             data.action is string && data.action.size() > 0 && data.action.size() <= 80 &&
+             data.targetType is string && data.targetType.size() > 0 && data.targetType.size() <= 40 &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 500)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 50;
     }
 
     // 1. Resources collection
@@ -181,22 +375,25 @@ service cloud.firestore {
       allow get: if isValidId(resourceId);
       allow create: if isAdmin() && isValidId(resourceId) && isValidResource(incoming());
       allow delete: if isAdmin() && isValidId(resourceId);
-      allow update: if isValidId(resourceId) && (
-        isAdmin() ||
+      allow update: if isValidId(resourceId) && isValidResource(incoming()) && (
         (
-          isValidResource(incoming()) && (
-            (
-              incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount']) &&
-              incoming().downloadsCount is number &&
-              incoming().downloadsCount == existing().downloadsCount + 1
-            ) ||
-            (
-              isVerified() &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'ratingCount']) &&
-              incoming().rating is number && incoming().rating >= 0 && incoming().rating <= 5 &&
-              incoming().ratingCount is number && incoming().ratingCount >= 0
-            )
-          )
+          incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount']) &&
+          incoming().downloadsCount is number &&
+          (('downloadsCount' in existing())
+            ? incoming().downloadsCount == existing().downloadsCount + 1
+            : incoming().downloadsCount == 1)
+        ) ||
+        (
+          isVerified() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'ratingCount']) &&
+          incoming().rating is number && incoming().rating >= 0 && incoming().rating <= 5 &&
+          incoming().ratingCount is number && incoming().ratingCount >= 0 &&
+          (!('ratingCount' in existing()) || incoming().ratingCount <= existing().ratingCount + 1)
+        ) ||
+        (
+          isAdmin() &&
+          (!('authorId' in existing()) || incoming().authorId == existing().authorId) &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         )
       );
 
@@ -204,12 +401,18 @@ service cloud.firestore {
       match /ratings/{userId} {
         allow list: if isValidId(resourceId);
         allow get: if isValidId(resourceId) && isValidId(userId);
-        allow create, update: if isVerified() && isValidId(resourceId) && isValidId(userId) &&
-                                 userId == request.auth.uid &&
-                                 exists(/databases/$(database)/documents/resources/$(resourceId)) &&
-                                 isValidRating(incoming()) &&
-                                 incoming().resourceId == resourceId;
-        allow delete: if isValidId(resourceId) && isValidId(userId) && (isAdmin() || (isVerified() && userId == request.auth.uid));
+        allow create: if isVerified() && isValidId(resourceId) && isValidId(userId) &&
+                         userId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/resources/$(resourceId)) &&
+                         isValidRating(incoming()) &&
+                         incoming().resourceId == resourceId;
+        allow update: if isVerified() && isValidId(resourceId) && isValidId(userId) &&
+                         isValidRating(incoming()) &&
+                         userId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/resources/$(resourceId)) &&
+                         incoming().resourceId == existing().resourceId &&
+                         incoming().userId == existing().userId;
+        allow delete: if isValidId(resourceId) && isValidId(userId) && ((isVerified() && userId == request.auth.uid) || isAdmin());
       }
     }
 
@@ -218,15 +421,19 @@ service cloud.firestore {
       allow list: if true;
       allow get: if isValidId(projectId);
       allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming());
-      allow update: if isValidId(projectId) && (
-        isAdmin() ||
+      allow update: if isValidId(projectId) && isValidProject(incoming()) && (
         (
-          isValidProject(incoming()) &&
           isVerified() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['stars']) &&
           incoming().stars is number &&
-          (incoming().stars == existing().stars + 1 || incoming().stars == existing().stars - 1) &&
-          incoming().stars >= 0
+          (
+            incoming().stars == existing().stars + 1 ||
+            (incoming().stars == existing().stars - 1 && existing().stars > 0)
+          )
+        ) ||
+        (
+          isAdmin() &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         )
       );
       allow delete: if isAdmin() && isValidId(projectId);
@@ -241,7 +448,7 @@ service cloud.firestore {
                          incoming().keys().hasAll(['userId', 'createdAt']) &&
                          incoming().keys().hasOnly(['userId', 'createdAt']) &&
                          incoming().userId == request.auth.uid;
-        allow delete: if isValidId(projectId) && isValidId(userId) && (isAdmin() || (isVerified() && userId == request.auth.uid));
+        allow delete: if isValidId(projectId) && isValidId(userId) && ((isVerified() && userId == request.auth.uid) || isAdmin());
       }
     }
 
@@ -249,7 +456,9 @@ service cloud.firestore {
     match /announcements/{announcementId} {
       allow list: if true;
       allow get: if isValidId(announcementId);
-      allow create, update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt);
       allow delete: if isAdmin() && isValidId(announcementId);
     }
 
@@ -257,7 +466,9 @@ service cloud.firestore {
     match /categories/{categoryId} {
       allow list: if true;
       allow get: if isValidId(categoryId);
-      allow create, update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt);
       allow delete: if isAdmin() && isValidId(categoryId);
     }
 
@@ -265,9 +476,17 @@ service cloud.firestore {
     match /discussions/{discussionId} {
       allow list: if true;
       allow get: if isValidId(discussionId);
-      allow create: if isVerified() && isValidId(discussionId) && isValidDiscussion(incoming()) && incoming().authorId == request.auth.uid;
+      allow create: if isVerified() && isValidId(discussionId) && isValidDiscussion(incoming()) &&
+                       incoming().authorId == request.auth.uid && (
+                         (
+                           (!('pinned' in incoming()) || incoming().pinned == false) &&
+                           (!('locked' in incoming()) || incoming().locked == false) &&
+                           (!('authorRole' in incoming()) || hasValidAuthorRole(incoming().authorRole)) &&
+                           (!('likesCount' in incoming()) || incoming().likesCount == 0) &&
+                           (!('repliesCount' in incoming()) || incoming().repliesCount == 0)
+                         ) || isAdmin()
+                       );
       allow update: if isValidId(discussionId) && isValidDiscussion(incoming()) && (
-        isAdmin() ||
         (
           isVerified() &&
           (
@@ -280,18 +499,24 @@ service cloud.firestore {
             (
               incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
               incoming().likesCount is number &&
-              (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1) &&
-              incoming().likesCount >= 0
+              (
+                incoming().likesCount == existing().likesCount + 1 ||
+                (incoming().likesCount == existing().likesCount - 1 && existing().likesCount > 0)
+              )
             ) ||
             (
               incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount', 'updatedAt']) &&
               incoming().repliesCount is number &&
-              incoming().repliesCount >= 0
+              (
+                (incoming().repliesCount == existing().repliesCount + 1 && (!('locked' in existing()) || existing().locked != true)) ||
+                (incoming().repliesCount == existing().repliesCount - 1 && existing().repliesCount > 0)
+              )
             )
           )
-        )
+        ) ||
+        isAdmin()
       );
-      allow delete: if isValidId(discussionId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+      allow delete: if isValidId(discussionId) && ((isVerified() && existing().authorId == request.auth.uid) || isAdmin());
 
       // Discussion likes subcollection (1 per user)
       match /likes/{userId} {
@@ -303,7 +528,7 @@ service cloud.firestore {
                          incoming().keys().hasAll(['userId', 'createdAt']) &&
                          incoming().keys().hasOnly(['userId', 'createdAt']) &&
                          incoming().userId == request.auth.uid;
-        allow delete: if isValidId(discussionId) && isValidId(userId) && (isAdmin() || (isVerified() && userId == request.auth.uid));
+        allow delete: if isValidId(discussionId) && isValidId(userId) && ((isVerified() && userId == request.auth.uid) || isAdmin());
       }
 
       // Nested comments subcollection
@@ -314,9 +539,13 @@ service cloud.firestore {
                          exists(/databases/$(database)/documents/discussions/$(discussionId)) &&
                          isValidComment(incoming()) &&
                          incoming().authorId == request.auth.uid &&
-                         incoming().discussionId == discussionId;
+                         incoming().discussionId == discussionId && (
+                           (
+                             (!('authorRole' in incoming()) || hasValidAuthorRole(incoming().authorRole)) &&
+                             (!('likesCount' in incoming()) || incoming().likesCount == 0)
+                           ) || isAdmin()
+                         );
         allow update: if isValidId(discussionId) && isValidId(commentId) && isValidComment(incoming()) && (
-          isAdmin() ||
           (
             isVerified() && (
               (
@@ -326,12 +555,17 @@ service cloud.firestore {
               ) ||
               (
                 incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
-                incoming().likesCount is number && incoming().likesCount >= 0
+                incoming().likesCount is number &&
+                (
+                  incoming().likesCount == existing().likesCount + 1 ||
+                  (incoming().likesCount == existing().likesCount - 1 && existing().likesCount > 0)
+                )
               )
             )
-          )
+          ) ||
+          isAdmin()
         );
-        allow delete: if isValidId(discussionId) && isValidId(commentId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+        allow delete: if isValidId(discussionId) && isValidId(commentId) && ((isVerified() && existing().authorId == request.auth.uid) || isAdmin());
       }
     }
 
@@ -341,36 +575,55 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid &&
                        isValidUserProfile(incoming()) &&
-                       (incoming().role == 'Member' || incoming().role == 'member' || isAdmin());
+                       (incoming().role == 'Member' || isAdmin()) &&
+                       (incoming().role != 'Creator' || isPrimaryCreator());
       allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
-        isAdmin() ||
         (
           userId == request.auth.uid &&
           incoming().role == existing().role &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bio', 'discordHandle', 'youtubeHandle', 'bookmarks', 'downloadsCount', 'downloadActivity', 'updatedAt'])
+          (!('uid' in existing()) || incoming().uid == existing().uid) &&
+          (!('downloadsCount' in incoming()) || !('downloadsCount' in existing()) ||
+           incoming().downloadsCount == existing().downloadsCount ||
+           incoming().downloadsCount == existing().downloadsCount + 1) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'bio', 'discordHandle', 'youtubeHandle',
+            'bookmarks', 'downloadsCount', 'downloadActivity', 'updatedAt'
+          ])
+        ) ||
+        (
+          isAdmin() &&
+          (!('uid' in existing()) || incoming().uid == existing().uid) &&
+          (incoming().role != 'Creator' || isPrimaryCreator() || existing().role == 'Creator')
         )
       );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
     }
 
     // 6b. Public Member Profiles (Zero PII: strictly no email)
     match /publicProfiles/{userId} {
-      allow get: if isValidId(userId);
+      allow get: if isSignedIn() && isValidId(userId);
       allow list: if isSignedIn();
       allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid &&
                        isValidPublicProfile(incoming()) &&
                        incoming().uid == request.auth.uid &&
-                       (incoming().role == 'Member' || isAdmin());
+                       (incoming().role == 'Member' || isAdmin()) &&
+                       (incoming().role != 'Creator' || isPrimaryCreator());
       allow update: if isSignedIn() && isValidId(userId) && isValidPublicProfile(incoming()) && (
-        isAdmin() ||
         (
           userId == request.auth.uid &&
           incoming().uid == existing().uid &&
           incoming().role == existing().role &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bio', 'discordHandle', 'youtubeHandle', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'bio', 'discordHandle', 'youtubeHandle', 'updatedAt'
+          ])
+        ) ||
+        (
+          isAdmin() &&
+          incoming().uid == existing().uid &&
+          (incoming().role != 'Creator' || isPrimaryCreator() || existing().role == 'Creator')
         )
       );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
     }
 
     // 7. Live Chat Channels
@@ -380,8 +633,9 @@ service cloud.firestore {
       allow create: if isVerified() && isValidId(channelId) && isValidId(messageId) &&
                        isValidChatMessage(incoming()) &&
                        incoming().senderId == request.auth.uid &&
-                       incoming().channelId == channelId;
-      allow delete: if isValidId(channelId) && isValidId(messageId) && (isAdmin() || (isVerified() && existing().senderId == request.auth.uid));
+                       incoming().channelId == channelId &&
+                       hasValidAuthorRole(incoming().senderRole);
+      allow delete: if isValidId(channelId) && isValidId(messageId) && ((isVerified() && existing().senderId == request.auth.uid) || isAdmin());
     }
 
     // 8. Private Direct Messages (Strict Participant Isolation)
@@ -395,7 +649,10 @@ service cloud.firestore {
                        isValidDMThread(incoming()) &&
                        request.auth.uid in existing().participantIds &&
                        incoming().participantIds == existing().participantIds &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['participantNames', 'participantAvatars', 'lastMessage', 'lastSenderId', 'lastMessageAt', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'participantNames', 'participantAvatars', 'lastMessage',
+                         'lastSenderId', 'lastMessageAt', 'updatedAt'
+                       ]);
 
       match /messages/{messageId} {
         allow list, get: if isValidThreadId(threadId) && isDMParticipant(threadId);
@@ -405,7 +662,7 @@ service cloud.firestore {
                          incoming().senderId == request.auth.uid &&
                          incoming().threadId == threadId;
         allow delete: if isValidThreadId(threadId) && isValidId(messageId) &&
-                         (isAdmin() || (isVerified() && isDMParticipant(threadId) && existing().senderId == request.auth.uid));
+                         ((isVerified() && isDMParticipant(threadId) && existing().senderId == request.auth.uid) || isAdmin());
       }
     }
 
@@ -413,9 +670,17 @@ service cloud.firestore {
     match /reels/{reelId} {
       allow list: if true;
       allow get: if isValidId(reelId);
-      allow create: if isVerified() && isValidId(reelId) && isValidReel(incoming()) && incoming().authorId == request.auth.uid;
+      allow create: if isVerified() && isValidId(reelId) && isValidReel(incoming()) &&
+                       incoming().authorId == request.auth.uid && (
+                         (
+                           (!('featured' in incoming()) || incoming().featured == false) &&
+                           (!('authorRole' in incoming()) || hasValidAuthorRole(incoming().authorRole)) &&
+                           (!('likesCount' in incoming()) || incoming().likesCount == 0) &&
+                           (!('commentsCount' in incoming()) || incoming().commentsCount == 0) &&
+                           (!('viewsCount' in incoming()) || incoming().viewsCount == 0)
+                         ) || isAdmin()
+                       );
       allow update: if isValidId(reelId) && isValidReel(incoming()) && (
-        isAdmin() ||
         (
           isVerified() &&
           existing().authorId == request.auth.uid &&
@@ -425,20 +690,31 @@ service cloud.firestore {
         (
           isVerified() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
-          incoming().likesCount is number && incoming().likesCount >= 0
+          incoming().likesCount is number &&
+          (
+            incoming().likesCount == existing().likesCount + 1 ||
+            (incoming().likesCount == existing().likesCount - 1 && existing().likesCount > 0)
+          )
         ) ||
         (
           isVerified() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount']) &&
-          incoming().commentsCount is number && incoming().commentsCount >= 0
+          incoming().commentsCount is number &&
+          (
+            incoming().commentsCount == existing().commentsCount + 1 ||
+            (incoming().commentsCount == existing().commentsCount - 1 && existing().commentsCount > 0)
+          )
         ) ||
         (
           incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount']) &&
           incoming().viewsCount is number &&
-          incoming().viewsCount == existing().viewsCount + 1
-        )
+          (('viewsCount' in existing())
+            ? incoming().viewsCount == existing().viewsCount + 1
+            : incoming().viewsCount == 1)
+        ) ||
+        isAdmin()
       );
-      allow delete: if isValidId(reelId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+      allow delete: if isValidId(reelId) && ((isVerified() && existing().authorId == request.auth.uid) || isAdmin());
 
       match /likes/{userId} {
         allow list: if isValidId(reelId);
@@ -449,7 +725,7 @@ service cloud.firestore {
                          incoming().keys().hasAll(['userId', 'createdAt']) &&
                          incoming().keys().hasOnly(['userId', 'createdAt']) &&
                          incoming().userId == request.auth.uid;
-        allow delete: if isValidId(reelId) && isValidId(userId) && (isAdmin() || (isVerified() && userId == request.auth.uid));
+        allow delete: if isValidId(reelId) && isValidId(userId) && ((isVerified() && userId == request.auth.uid) || isAdmin());
       }
 
       match /comments/{commentId} {
@@ -459,8 +735,9 @@ service cloud.firestore {
                          exists(/databases/$(database)/documents/reels/$(reelId)) &&
                          isValidReelComment(incoming()) &&
                          incoming().authorId == request.auth.uid &&
-                         incoming().reelId == reelId;
-        allow delete: if isValidId(reelId) && isValidId(commentId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
+                         incoming().reelId == reelId &&
+                         (!('authorRole' in incoming()) || hasValidAuthorRole(incoming().authorRole));
+        allow delete: if isValidId(reelId) && isValidId(commentId) && ((isVerified() && existing().authorId == request.auth.uid) || isAdmin());
       }
     }
 
@@ -468,7 +745,9 @@ service cloud.firestore {
     match /feedback/{feedbackId} {
       allow create: if isValidId(feedbackId) && isValidFeedback(incoming()) &&
                        incoming().status == 'new';
-      allow get, update, delete: if isAdmin() && isValidId(feedbackId);
+      allow get, delete: if isAdmin() && isValidId(feedbackId);
+      allow update: if isAdmin() && isValidId(feedbackId) && isValidFeedback(incoming()) &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt);
       allow list: if isAdmin();
     }
 
@@ -477,35 +756,46 @@ service cloud.firestore {
       allow create: if isVerified() && isValidId(reportId) && isValidReport(incoming()) &&
                        incoming().reporterId == request.auth.uid &&
                        incoming().status == 'pending';
-      allow get, update, delete: if isAdmin() && isValidId(reportId);
+      allow get, delete: if isAdmin() && isValidId(reportId);
+      allow update: if isAdmin() && isValidId(reportId) && isValidReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt);
       allow list: if isAdmin();
     }
 
     // 12. Site Analytics Counter
     match /analytics/{docId} {
       allow get: if isValidId(docId);
-      allow create, update: if docId == 'site' && (
-        isAdmin() ||
+      allow create: if docId == 'site' && isValidSiteAnalytics(incoming()) && (
+        incoming().totalVisits == 1 || isAdmin()
+      );
+      allow update: if docId == 'site' && isValidSiteAnalytics(incoming()) && (
         (
-          incoming().totalVisits is number &&
-          incoming().totalVisits >= 1
-        )
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalVisits', 'updatedAt']) &&
+          incoming().totalVisits == existing().totalVisits + 1
+        ) || isAdmin()
       );
     }
 
-    // 13. Admin Whitelist Registry
+    // 13. Admin Whitelist Registry (Primary Creator-managed, verified email required)
     match /admins/{adminId} {
       allow get: if isSignedIn() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if (
-        isAdmin() ||
-        (isSignedIn() && ('email' in request.auth.token) && request.auth.token.email.lower() == 'obsidiussyt@gmail.com' && adminId == request.auth.uid)
-      ) && isValidId(adminId);
+      allow create: if isPrimaryCreator() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().uid == adminId;
+      allow update: if isPrimaryCreator() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().uid == existing().uid;
+      allow delete: if isPrimaryCreator() && isValidId(adminId) && adminId != request.auth.uid;
     }
 
-    // 14. Connection Test Probe
+    // 14. Immutable Admin Audit Logs (Verified Admins read & append only)
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && incoming().actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 15. Connection Test Probe
     match /test/{docId} {
-      allow get: if true;
+      allow get: if docId == 'connection';
     }
   }
 }

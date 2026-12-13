@@ -6,14 +6,12 @@ import { BrandLogo } from './BrandLogo';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenRules?: () => void;
   onOpenFullPage?: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
-  onOpenRules,
   onOpenFullPage,
 }) => {
   if (!isOpen) return null;
@@ -40,10 +38,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <X className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-3">
-            <BrandLogo size={38} />
+            <BrandLogo size={36} />
             <div>
-              <h3 className="text-base font-bold text-zinc-950">OBSIDIUSS HUB</h3>
-              <p className="text-xs text-slate-500">By Obsidiuss</p>
+              <h3 className="text-base font-bold text-zinc-950">Sign in</h3>
+              <p className="text-xs text-slate-500">OBSIDIUSS HUB</p>
             </div>
           </div>
         </div>
@@ -53,10 +51,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <AuthExperience
             compact
             onSuccess={onClose}
-            onOpenRules={() => {
-              onClose();
-              onOpenRules?.();
-            }}
           />
 
           {onOpenFullPage && (

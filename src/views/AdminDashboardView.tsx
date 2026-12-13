@@ -33,6 +33,12 @@ import {
   X,
   Send,
   ArrowUpDown,
+  KeyRound,
+  ShieldCheck,
+  ShieldAlert,
+  UserPlus,
+  UserMinus,
+  Clock,
 } from 'lucide-react';
 import { useAuth, ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -67,7 +73,8 @@ type AdminTab =
   | 'moderation'
   | 'feedback'
   | 'users'
-  | 'analytics';
+  | 'analytics'
+  | 'security';
 
 function formatEta(elapsedMs: number, transferredBytes: number, totalBytes: number): string {
   if (elapsedMs < 600 || transferredBytes <= 0 || totalBytes <= transferredBytes) {
@@ -86,7 +93,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   openAuth,
   setCurrentTab,
 }) => {
-  const { user, profile, isAdmin } = useAuth();
+  const {
+    user,
+    profile,
+    isAdmin,
+    isCreator,
+    isUnverifiedAdminCandidate,
+    lastReauthAt,
+    reauthenticateAdmin,
+    resendVerificationEmail,
+    refreshAuthUser,
+  } = useAuth();
   const {
     resources,
     projects,
@@ -97,6 +114,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     usersList,
     feedbackList,
     reportsList,
+    adminsList,
+    adminLogs,
     addResource,
     updateResource,
     deleteResource,
@@ -117,6 +136,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     updateReportStatus,
     deleteReport,
     updateUserRole,
+    grantAdminAccess,
+    revokeAdminAccess,
+    logAdminAction,
     getAllResourceRatings,
     deleteResourceRating,
     reels,
@@ -132,6 +154,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [activeAdminTab, setActiveAdminTab] = useState<AdminTab>('resources');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const uploadAbortRef = React.useRef<AbortController | null>(null);
+
+  // Admin Session Lock & Security Center State
+  const IDLE_LOCK_MS = 15 * 60 * 1000;
+  const [isSessionLocked, setIsSessionLocked] = useState<boolean>(false);
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [resendingVerify, setResendingVerify] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
+  const [selectedAdminCandidateUid, setSelectedAdminCandidateUid] = useState('');
+  const [savingWhitelist, setSavingWhitelist] = useState(false);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditFilterType, setAuditFilterType] = useState<string>('all');
+  const lastActivityRef = React.useRef<number>(Date.now());
 
   // Resource Form State
   const [isAddingResource, setIsAddingResource] = useState(false);
@@ -277,9 +313,128 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     return () => unsub();
   }, [activeAdminTab, adminChatChannel, subscribeChannelMessages]);
 
-  const isAuthorized = isAdmin && user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  const isAuthorized = Boolean(isAdmin && user?.emailVerified);
+
+  React.useEffect(() => {
+    if (!isAuthorized || isSessionLocked) return;
+    lastActivityRef.current = Date.now();
+
+    const recordActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+
+    window.addEventListener('pointerdown', recordActivity, { passive: true });
+    window.addEventListener('keydown', recordActivity);
+    window.addEventListener('scroll', recordActivity, { passive: true });
+
+    const interval = window.setInterval(() => {
+      if (Date.now() - lastActivityRef.current >= IDLE_LOCK_MS) {
+        setIsSessionLocked(true);
+        void logAdminAction({
+          action: 'session_auto_locked',
+          targetType: 'security',
+          details: 'Admin session auto-locked after 15 minutes of inactivity',
+        });
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('pointerdown', recordActivity);
+      window.removeEventListener('keydown', recordActivity);
+      window.removeEventListener('scroll', recordActivity);
+      window.clearInterval(interval);
+    };
+  }, [isAuthorized, isSessionLocked, IDLE_LOCK_MS, logAdminAction]);
+
+  const handleUnlockSession = async (passwordInput?: string) => {
+    setUnlocking(true);
+    setUnlockError(null);
+    try {
+      await reauthenticateAdmin(passwordInput);
+      lastActivityRef.current = Date.now();
+      setIsSessionLocked(false);
+      setUnlockPassword('');
+      await logAdminAction({
+        action: 'session_unlocked',
+        targetType: 'security',
+        details: 'Re-authenticated admin session',
+      });
+      showToast('Admin session verified and unlocked.', 'success');
+    } catch (err: any) {
+      setUnlockError(
+        err?.message || 'Verification failed. Check your credentials and try again.'
+      );
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   if (!isAuthorized) {
+    if (isUnverifiedAdminCandidate && user) {
+      return (
+        <div className="max-w-xl mx-auto px-4 py-20">
+          <div className="p-8 rounded-lg bg-white border border-slate-200 text-center space-y-5">
+            <div className="w-12 h-12 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="font-display text-xl font-bold text-zinc-950">
+                Email Verification Required
+              </h2>
+              <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                Admin Control requires a verified email address on{' '}
+                <strong className="text-zinc-950">{user.email}</strong>. Verify your inbox link,
+                then refresh below.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                disabled={resendingVerify}
+                onClick={async () => {
+                  setResendingVerify(true);
+                  try {
+                    await resendVerificationEmail();
+                    showToast('Verification link sent to your email.', 'success');
+                  } catch (err: any) {
+                    showToast(err?.message || 'Could not send verification email.', 'error');
+                  } finally {
+                    setResendingVerify(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-zinc-950 font-semibold text-xs transition-colors disabled:opacity-50"
+              >
+                {resendingVerify ? 'Sending...' : 'Resend Verification Email'}
+              </button>
+              <button
+                type="button"
+                disabled={checkingVerify}
+                onClick={async () => {
+                  setCheckingVerify(true);
+                  try {
+                    await refreshAuthUser();
+                    showToast('Checked verification status.', 'info');
+                  } finally {
+                    setCheckingVerify(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors disabled:opacity-50"
+              >
+                {checkingVerify ? 'Refreshing...' : "I've Verified — Refresh"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentTab('home')}
+                className="px-4 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+              >
+                Back to Homepage
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-5">
         <div className="w-12 h-12 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center mx-auto">
@@ -305,6 +460,93 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             className="px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors"
           >
             Back to Homepage
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isSessionLocked) {
+    const providerIds = user?.providerData.map((p) => p.providerId) || [];
+    const hasPasswordProvider = providerIds.includes('password');
+    const hasGoogleProvider = providerIds.includes('google.com');
+
+    return (
+      <div className="max-w-md mx-auto px-4 py-20">
+        <div className="p-7 rounded-lg bg-white border border-slate-200 space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-md bg-zinc-950 text-white flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-bold text-zinc-950">
+                Admin Session Locked
+              </h2>
+              <p className="text-xs text-slate-500">
+                Verify identity for <strong className="text-zinc-950">{user?.email}</strong>
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Your admin session was locked to protect catalog, user, and system controls.
+            Re-authenticate to resume access.
+          </p>
+
+          {unlockError && (
+            <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              {unlockError}
+            </div>
+          )}
+
+          {(hasPasswordProvider || !hasGoogleProvider) && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleUnlockSession(unlockPassword);
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Account Password
+                </label>
+                <input
+                  type="password"
+                  value={unlockPassword}
+                  onChange={(e) => setUnlockPassword(e.target.value)}
+                  placeholder="Enter password to unlock"
+                  className="w-full px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs focus:bg-white focus:outline-none focus:border-blue-700"
+                  required={!hasGoogleProvider}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={unlocking}
+                className="w-full py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                {unlocking ? 'Verifying...' : 'Unlock with Password'}
+              </button>
+            </form>
+          )}
+
+          {hasGoogleProvider && (
+            <button
+              type="button"
+              disabled={unlocking}
+              onClick={() => void handleUnlockSession()}
+              className="w-full py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              {unlocking ? 'Verifying...' : 'Re-verify with Google'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setCurrentTab('home')}
+            className="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold transition-colors"
+          >
+            Return to Homepage
           </button>
         </div>
       </div>
@@ -504,14 +746,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           changelog: resChangelog.trim(),
           requirements: resRequirements.trim(),
           tags: tagsArray,
-          authorId: profile?.uid || user.uid,
+          authorId: profile?.uid || user?.uid || '',
           authorName: profile?.displayName || 'Obsidiuss',
         });
         showToast('Resource published.', 'success');
       }
       resetResourceForm();
-    } catch {
-      showToast('Failed to save resource. Verify Firestore permissions.', 'error');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save resource. Verify Firestore permissions.', 'error');
     }
   };
 
@@ -593,8 +835,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         showToast('Project published.', 'success');
       }
       resetProjectForm();
-    } catch {
-      showToast('Failed to save project.', 'error');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save project.', 'error');
     }
   };
 
@@ -645,7 +887,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           content: annContent.trim(),
           category: annCategory,
           pinned: annPinned,
-          authorId: profile?.uid || user.uid,
+          authorId: profile?.uid || user?.uid || '',
           authorName: profile?.displayName || 'Obsidiuss',
         });
         showToast('Announcement published.', 'success');
@@ -713,7 +955,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             '- 30% reduction in memory overhead\n- Smooth 240Hz frame pacing\n- Updated keystrokes and ping display',
           requirements: 'Java 17+ or Java 21, Minecraft 1.20.x or 1.21.x',
           tags: ['PVP', 'FPS Booster', 'Client', 'Fabric'],
-          authorId: profile?.uid || user.uid,
+          authorId: profile?.uid || user?.uid || '',
           authorName: 'Obsidiuss',
         });
         await addResource({
@@ -731,7 +973,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             '- Added Vulkan rendering support\n- Low latency touch mapping\n- Battery saver profile',
           requirements: 'Android 10.0+ (ARM64)',
           tags: ['Android', 'Launcher', 'APK', 'Fabric'],
-          authorId: profile?.uid || user.uid,
+          authorId: profile?.uid || user?.uid || '',
           authorName: 'Obsidiuss',
         });
       }
@@ -762,7 +1004,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             'OBSIDIUSS HUB is our central portal for software releases, Minecraft clients, Android APKs, developer tools, and community discussions.\n\nPlatform Features:\n- Verified Downloads and User Reviews\n- Short Vertical Reels with sound and comments\n- Real-Time Live Chat Lounge\n- Direct 1-on-1 Messages (DMs)\n- Technical Forum and Devlogs\n\nFollow updates on YouTube (@obsidiuss) and join our Discord server.',
           category: 'Release',
           pinned: true,
-          authorId: profile?.uid || user.uid,
+          authorId: profile?.uid || user?.uid || '',
           authorName: 'Obsidiuss',
         });
       }
@@ -863,8 +1105,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       setReelCaption('');
       setIsAddingReel(false);
       showToast('Reel published.', 'success');
-    } catch {
-      showToast('Failed to publish reel.', 'error');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to publish reel.', 'error');
     }
   };
 
@@ -1006,11 +1248,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </h1>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <CheckCircle2 className="w-3 h-3" />
-                <span>Creator Access</span>
+                <span>{isCreator ? 'Primary Creator' : 'Verified Admin'}</span>
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Signed in as <strong className="text-zinc-950">{user.email}</strong>
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              Signed in as <strong className="text-zinc-950">{user?.email}</strong>
+              {lastReauthAt && (
+                <> · Verified {new Date(lastReauthAt).toLocaleTimeString()}</>
+              )}
             </p>
           </div>
         </div>
@@ -1034,6 +1279,22 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           >
             <FileDown className="w-3.5 h-3.5" />
             <span>Export Report</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsSessionLocked(true);
+              void logAdminAction({
+                action: 'session_locked',
+                targetType: 'security',
+                details: 'Manually locked admin session',
+              });
+              showToast('Admin session locked.', 'info');
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Lock Session</span>
           </button>
         </div>
       </div>
@@ -1127,6 +1388,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             },
             { id: 'users', label: `Users (${usersList.length})`, icon: Users },
             { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+            { id: 'security', label: 'Security', icon: KeyRound },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -3172,6 +3434,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <td className="p-4 text-right">
                             {isMasterCreator ? (
                               <RoleBadge role="Creator" size="xs" />
+                            ) : u.role === 'Admin' ? (
+                              <div className="inline-flex items-center gap-2">
+                                <RoleBadge role="Admin" size="xs" />
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveAdminTab('security')}
+                                  className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+                                >
+                                  Manage
+                                </button>
+                              </div>
                             ) : (
                               <div className="inline-flex items-center gap-2">
                                 <RoleBadge role={u.role} size="xs" />
@@ -3179,8 +3452,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   value={u.role}
                                   onChange={async (e) => {
                                     const nextRole = e.target.value as UserProfile['role'];
-                                    await updateUserRole(u.uid, nextRole);
-                                    showToast(`Updated ${u.displayName}'s role to ${nextRole}.`, 'success');
+                                    try {
+                                      await updateUserRole(u.uid, nextRole);
+                                      showToast(`Updated ${u.displayName}'s role to ${nextRole}.`, 'success');
+                                    } catch (err: any) {
+                                      showToast(err?.message || 'Could not update role.', 'error');
+                                    }
                                   }}
                                   className="bg-slate-50 border border-slate-200 text-zinc-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:border-blue-700"
                                 >
@@ -3326,6 +3603,313 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: SECURITY CENTER (SESSION, ADMIN WHITELIST, AUDIT LOG) */}
+      {activeAdminTab === 'security' && (
+        <div className="space-y-8">
+          {/* Session Posture & Hardened Rules Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="p-5 rounded-lg bg-white border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Identity Verification</span>
+                <ShieldCheck className="w-4 h-4 text-blue-700" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-zinc-950">
+                  {user?.emailVerified ? 'Verified Email Active' : 'Unverified'}
+                </p>
+                <p className="text-xs text-slate-500 font-mono truncate">{user?.email}</p>
+                <p className="text-xs text-slate-500">
+                  Providers:{' '}
+                  {(user?.providerData.map((p) => p.providerId).join(', ')) || 'firebase'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-lg bg-white border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Session Guard</span>
+                <Clock className="w-4 h-4 text-blue-700" />
+              </div>
+              <div className="space-y-1 tabular-nums">
+                <p className="text-sm font-bold text-zinc-950">15-Min Idle Auto-Lock</p>
+                <p className="text-xs text-slate-500">
+                  Last verified:{' '}
+                  {lastReauthAt ? new Date(lastReauthAt).toLocaleString() : 'Active session'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSessionLocked(true);
+                    void logAdminAction({
+                      action: 'session_locked',
+                      targetType: 'security',
+                      details: 'Locked admin session from Security Center',
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                >
+                  Lock &amp; Re-verify
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-lg bg-white border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Enforced Safeguards</span>
+                <KeyRound className="w-4 h-4 text-blue-700" />
+              </div>
+              <ul className="space-y-1.5 text-xs text-slate-700">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                  <span>Verified email required for admin rules</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                  <span>Strict https:// or http:// URL validation</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                  <span>Creator-only admin whitelist &amp; immutable logs</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Admin Whitelist Registry */}
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-base font-bold text-zinc-950">
+                  Admin Whitelist Registry ({adminsList.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Only verified users listed here hold Firestore administrative access.
+                </p>
+              </div>
+
+              {isCreator ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedAdminCandidateUid}
+                    onChange={(e) => setSelectedAdminCandidateUid(e.target.value)}
+                    className="px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700 min-w-[220px]"
+                  >
+                    <option value="">Select member to promote...</option>
+                    {usersList
+                      .filter(
+                        (u) =>
+                          u.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase() &&
+                          !adminsList.some((a) => a.uid === u.uid && a.active !== false)
+                      )
+                      .map((u) => (
+                        <option key={u.uid} value={u.uid}>
+                          {u.displayName} ({u.email})
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!selectedAdminCandidateUid || savingWhitelist}
+                    onClick={async () => {
+                      const target = usersList.find((u) => u.uid === selectedAdminCandidateUid);
+                      if (!target) return;
+                      setSavingWhitelist(true);
+                      try {
+                        await grantAdminAccess(target.uid, target.email);
+                        setSelectedAdminCandidateUid('');
+                        showToast(`Granted Admin access to ${target.email}.`, 'success');
+                      } catch (err: any) {
+                        showToast(err?.message || 'Failed to update admin whitelist.', 'error');
+                      } finally {
+                        setSavingWhitelist(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{savingWhitelist ? 'Saving...' : 'Grant Admin'}</span>
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs font-medium text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-md">
+                  Only the Primary Creator can modify this registry
+                </span>
+              )}
+            </div>
+
+            {adminsList.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No admin records loaded.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <tr>
+                      <th className="p-4">Admin Email</th>
+                      <th className="p-4">UID</th>
+                      <th className="p-4">Access Level</th>
+                      <th className="p-4">Updated</th>
+                      <th className="p-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {adminsList.map((adm) => {
+                      const isRoot =
+                        adm.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase() ||
+                        adm.role === 'Creator';
+                      return (
+                        <tr key={adm.uid} className="hover:bg-slate-50">
+                          <td className="p-4 font-semibold text-zinc-950">{adm.email}</td>
+                          <td className="p-4 font-mono text-slate-500">{adm.uid}</td>
+                          <td className="p-4">
+                            <RoleBadge role={isRoot ? 'Creator' : 'Admin'} size="xs" />
+                          </td>
+                          <td className="p-4 text-slate-500 tabular-nums">
+                            {adm.updatedAt
+                              ? new Date(adm.updatedAt).toLocaleString()
+                              : adm.addedAt
+                              ? new Date(adm.addedAt).toLocaleString()
+                              : 'Active'}
+                          </td>
+                          <td className="p-4 text-right">
+                            {isRoot ? (
+                              <span className="text-xs text-slate-500 font-medium">Protected</span>
+                            ) : isCreator ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await revokeAdminAccess(adm.uid, adm.email);
+                                    showToast(`Revoked admin access from ${adm.email}.`, 'info');
+                                  } catch (err: any) {
+                                    showToast(err?.message || 'Failed to revoke access.', 'error');
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors"
+                              >
+                                <UserMinus className="w-3.5 h-3.5" />
+                                <span>Revoke</span>
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-400">Read-only</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Immutable Admin Audit Log */}
+          <div className="rounded-lg bg-white border border-slate-200 overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-zinc-950">
+                  Admin Audit Trail ({adminLogs.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Append-only record of publishing, role changes, moderation, and security events.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={auditSearch}
+                    onChange={(e) => setAuditSearch(e.target.value)}
+                    placeholder="Filter logs"
+                    className="pl-8 pr-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+                <select
+                  value={auditFilterType}
+                  onChange={(e) => setAuditFilterType(e.target.value)}
+                  className="px-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 font-semibold focus:bg-white focus:outline-none focus:border-blue-700"
+                >
+                  <option value="all">All Events</option>
+                  <option value="security">Security</option>
+                  <option value="admin">Whitelist</option>
+                  <option value="resource">Resources</option>
+                  <option value="project">Projects</option>
+                  <option value="announcement">Updates</option>
+                  <option value="user">Users</option>
+                  <option value="moderation">Moderation</option>
+                  <option value="reel">Reels</option>
+                </select>
+              </div>
+            </div>
+
+            {(() => {
+              const q = auditSearch.trim().toLowerCase();
+              const filteredLogs = adminLogs.filter((entry) => {
+                if (auditFilterType !== 'all' && entry.targetType !== auditFilterType) return false;
+                if (!q) return true;
+                return (
+                  entry.action.toLowerCase().includes(q) ||
+                  entry.actorEmail.toLowerCase().includes(q) ||
+                  (entry.details || '').toLowerCase().includes(q) ||
+                  (entry.targetId || '').toLowerCase().includes(q)
+                );
+              });
+
+              if (filteredLogs.length === 0) {
+                return (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {adminLogs.length === 0
+                      ? 'No administrative audit events recorded yet.'
+                      : 'No audit events match your current filter.'}
+                  </div>
+                );
+              }
+
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <tr>
+                        <th className="p-3.5">Timestamp</th>
+                        <th className="p-3.5">Actor</th>
+                        <th className="p-3.5">Action</th>
+                        <th className="p-3.5">Area</th>
+                        <th className="p-3.5">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {filteredLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50">
+                          <td className="p-3.5 font-mono text-slate-500 whitespace-nowrap tabular-nums">
+                            {new Date(log.createdAt).toLocaleString()}
+                          </td>
+                          <td className="p-3.5 text-zinc-950 font-medium">{log.actorEmail}</td>
+                          <td className="p-3.5 font-mono text-blue-700 font-semibold">
+                            {log.action}
+                          </td>
+                          <td className="p-3.5">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium capitalize">
+                              {log.targetType}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-slate-600">
+                            {log.details || log.targetId || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

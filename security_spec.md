@@ -6,10 +6,11 @@
 2. **Projects & Announcements**: Only authorized admins can create, update, or delete. Public can read.
 3. **Discussions**: Only authenticated users with verified email can create a discussion. An author can edit their own discussion title/content if not locked. Pinned and locked flags can only be updated by admins. Users can like discussions (incrementing `likesCount`).
 4. **Comments**: Comments belong to a discussion (`/discussions/{discussionId}/comments/{commentId}`). Must reference an existing discussion. Can only be created by authenticated users with verified email. Author can update content. Comments can only be deleted by author or admin.
-5. **Users**: Users can only update their own profile (`displayName`, `photoURL`, `bio`, `discordHandle`, `youtubeHandle`). No user can escalate their own `role` field; `role` changes require `isAdmin()`.
-6. **Reports & Feedback**: Any user can submit feedback or flag/report content. Only admins can read, update status, or delete reports and feedback.
-7. **Admin Registry (`/admins`)**: Only existing admins can read or write to `/admins`. Bootstrapped admin is `obsidiussyt@gmail.com`.
-8. **Catch-All Default Deny**: All unspecified paths are denied.
+5. **Users**: Users can only update their own profile (`displayName`, `photoURL`, `bio`, `discordHandle`, `youtubeHandle`). No user can escalate their own `role` field; `role` changes require `isAdmin()`, and assigning `Creator` requires `isPrimaryCreator()` (`obsidiussyt@gmail.com` with `email_verified == true`).
+6. **Reports & Feedback**: Any user can submit feedback or flag/report content. Only verified admins can read, update status, or delete reports and feedback.
+7. **Admin Registry (`/admins`)**: Only verified admins (`email_verified == true` and active in `/admins` or verified Primary Creator) can read `/admins`. Only the verified Primary Creator (`obsidiussyt@gmail.com`) can create, update, or revoke entries in `/admins`, and cannot self-delete.
+8. **Admin Audit Logs (`/adminLogs`)**: Verified admins can read and append immutable security/moderation audit records (`actorId == request.auth.uid`). Updates and deletes are strictly denied (`false`) for all roles.
+9. **Catch-All Default Deny**: All unspecified paths are denied.
 
 ## 2. The Dirty Dozen Attack Payloads
 

@@ -58,6 +58,7 @@
         "featured": { "type": "boolean" },
         "stars": { "type": "number" },
         "status": { "type": "string", "maxLength": 40 },
+        "tags": { "type": "array" },
         "createdAt": { "type": "string", "maxLength": 50 },
         "updatedAt": { "type": "string", "maxLength": 50 }
       },
@@ -325,11 +326,32 @@
       "description": "Designated administrator user record.",
       "type": "object",
       "properties": {
-        "email": { "type": "string", "maxLength": 120 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
         "role": { "type": "string", "maxLength": 40 },
-        "addedAt": { "type": "string", "maxLength": 50 }
+        "active": { "type": "boolean" },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "addedAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
       },
-      "required": ["email", "role"]
+      "required": ["uid", "email", "role"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable security and administrative audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 150 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "actorId", "actorEmail", "action", "targetType", "createdAt"]
     }
   },
   "firestore": {
@@ -416,6 +438,10 @@
     "/admins/{adminId}": {
       "schema": "Admin",
       "description": "Administrator whitelist registry."
+    },
+    "/adminLogs/{logId}": {
+      "schema": "AdminLog",
+      "description": "Immutable administrative security audit trail."
     }
   }
 }

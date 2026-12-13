@@ -26,16 +26,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onOpenRules })
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12">
       {/* Header */}
-      <div className="space-y-3 text-center max-w-2xl mx-auto">
-        <p className="text-xs font-mono font-semibold text-blue-700">
-          Creator profile
-        </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight [text-wrap:balance]">
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
           About Obsidiuss
         </h1>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          Developer and maintainer of OBSIDIUSS HUB.
-        </p>
       </div>
 
       {/* Creator Card */}
@@ -49,13 +43,12 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onOpenRules })
             <div>
               <h2 className="font-display text-2xl font-bold text-zinc-950">Obsidiuss</h2>
               <p className="text-xs font-mono text-blue-700 font-semibold mt-0.5">
-                Owner and Lead Developer
+                Owner &amp; Lead Developer
               </p>
             </div>
 
             <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-              I build Minecraft client builds, JVM optimizations, Android utilities, and open source
-              tools. Every release is shared directly without intermediate paywalls or URL shorteners.
+              Minecraft client builds, JVM optimizations, Android utilities, and open source tools.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-2.5">

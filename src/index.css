@@ -113,11 +113,11 @@
 }
 
 .animate-fade-up {
-  animation: fadeUpIn 0.18s ease-out both;
+  animation: none;
 }
 
 .animate-modal-pop {
-  animation: modalPopIn 0.16s ease-out both;
+  animation: modalPopIn 0.12s ease-out both;
 }
 
 .animate-heart-burst {

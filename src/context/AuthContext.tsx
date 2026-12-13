@@ -2,6 +2,9 @@ import React, { createContext, useContext, useEffect, useState, ReactNode, useCa
 import {
   User as FirebaseUser,
   GoogleAuthProvider,
+  EmailAuthProvider,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
@@ -16,7 +19,7 @@ import {
   onAuthStateChanged,
   updateProfile as firebaseUpdateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, authReadyPromise, db, handleFirestoreError, OperationType } from '../firebase';
 import { UserProfile, PublicProfile, DownloadActivityItem } from '../types';
 
@@ -95,7 +98,10 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   isCreator: boolean;
+  isVip: boolean;
   isVerifiedUser: boolean;
+  isUnverifiedAdminCandidate: boolean;
+  lastReauthAt: number | null;
   pendingEmailLinkPrompt: boolean;
   emailLinkError: string | null;
   signInWithGoogle: () => Promise<void>;
@@ -107,6 +113,7 @@ interface AuthContextType {
   sendPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshAuthUser: () => Promise<boolean>;
+  reauthenticateAdmin: (password?: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
   toggleBookmark: (resourceId: string) => Promise<boolean>;
@@ -151,8 +158,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   });
   const [hasAdminDoc, setHasAdminDoc] = useState<boolean>(() => {
-    return Boolean(auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+    return Boolean(
+      auth.currentUser?.emailVerified &&
+        auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+    );
   });
+  const [lastReauthAt, setLastReauthAt] = useState<number | null>(() =>
+    auth.currentUser ? Date.now() : null
+  );
   const [loading, setLoading] = useState<boolean>(true);
   const [pendingEmailLinkPrompt, setPendingEmailLinkPrompt] = useState<boolean>(false);
   const [emailLinkError, setEmailLinkError] = useState<string | null>(null);
@@ -241,34 +254,49 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(currentUser);
 
         if (currentUser) {
-          const isMainAdmin =
-            currentUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+          setLastReauthAt((prev) => prev ?? Date.now());
+          const isMainAdmin = Boolean(
+            currentUser.emailVerified &&
+              currentUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+          );
 
           try {
             if (isMainAdmin) {
               setHasAdminDoc(true);
               try {
                 const adminRef = doc(db, 'admins', currentUser.uid);
-                await setDoc(
-                  adminRef,
-                  {
-                    uid: currentUser.uid,
-                    email: currentUser.email,
-                    role: 'Creator',
-                    updatedAt: new Date().toISOString(),
-                  },
-                  { merge: true }
-                );
+                const adminSnap = await getDoc(adminRef);
+                if (
+                  !adminSnap.exists() ||
+                  adminSnap.data()?.role !== 'Creator' ||
+                  adminSnap.data()?.active === false
+                ) {
+                  await setDoc(
+                    adminRef,
+                    {
+                      uid: currentUser.uid,
+                      email: currentUser.email,
+                      role: 'Creator',
+                      active: true,
+                      updatedAt: new Date().toISOString(),
+                    },
+                    { merge: true }
+                  );
+                }
               } catch (adminErr) {
                 console.warn('Could not ensure admin doc in Firestore:', adminErr);
               }
-            } else {
+            } else if (currentUser.emailVerified) {
               try {
                 const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
-                if (active) setHasAdminDoc(adminSnap.exists());
+                const isActiveAdmin =
+                  adminSnap.exists() && adminSnap.data()?.active !== false;
+                if (active) setHasAdminDoc(isActiveAdmin);
               } catch {
                 if (active) setHasAdminDoc(false);
               }
+            } else {
+              if (active) setHasAdminDoc(false);
             }
 
             const userDocRef = doc(db, 'users', currentUser.uid);
@@ -278,11 +306,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               const data = userDoc.data() as UserProfile;
               if (isMainAdmin && data.role !== 'Creator') {
                 data.role = 'Creator';
-                await setDoc(
-                  userDocRef,
-                  { role: 'Creator', updatedAt: new Date().toISOString() },
-                  { merge: true }
-                );
+                await updateDoc(userDocRef, {
+                  role: 'Creator',
+                  updatedAt: new Date().toISOString(),
+                });
               }
               if (active) setProfile(data);
               try {
@@ -290,7 +317,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               } catch {
                 // ignore storage errors
               }
-              syncPublicProfileDoc(data);
+              // Sync publicProfile only when public-facing fields changed since last sync
+              const sig = `${data.displayName}|${data.photoURL || ''}|${data.role}|${data.bio || ''}|${data.discordHandle || ''}|${data.youtubeHandle || ''}`;
+              const syncKey = `obsidiuss_pub_sig_${data.uid}`;
+              let lastSig = '';
+              try {
+                lastSig = localStorage.getItem(syncKey) || '';
+              } catch {
+                // ignore
+              }
+              if (lastSig !== sig) {
+                await syncPublicProfileDoc(data);
+                try {
+                  localStorage.setItem(syncKey, sig);
+                } catch {
+                  // ignore
+                }
+              }
             } else {
               const storedPendingName = readStoredSignInName();
               const fallbackName =
@@ -346,6 +389,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } else {
           setProfile(null);
           setHasAdminDoc(false);
+          setLastReauthAt(null);
           try {
             localStorage.removeItem('obsidiuss_cached_user');
           } catch {
@@ -413,14 +457,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } catch (verifyErr) {
         console.warn('Could not dispatch initial verification email:', verifyErr);
       }
-      const isMainAdmin = email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      const isVerifiedMainAdmin = Boolean(
+        cred.user.emailVerified &&
+          email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+      );
       const userDocRef = doc(db, 'users', cred.user.uid);
       const newProfile: UserProfile = {
         uid: cred.user.uid,
         displayName: cleanName,
         email: cred.user.email || email.trim(),
         photoURL: '',
-        role: isMainAdmin ? 'Creator' : 'Member',
+        role: isVerifiedMainAdmin ? 'Creator' : 'Member',
         bio: '',
         discordHandle: '',
         youtubeHandle: '',
@@ -476,13 +523,57 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // Preserve the live Firebase User instance methods instead of shallow-cloning
     setUser(auth.currentUser);
     setAuthRevision((prev) => prev + 1);
+    if (auth.currentUser.emailVerified) {
+      const isMain = auth.currentUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      if (isMain) {
+        setHasAdminDoc(true);
+      } else {
+        try {
+          const snap = await getDoc(doc(db, 'admins', auth.currentUser.uid));
+          setHasAdminDoc(snap.exists() && snap.data()?.active !== false);
+        } catch {
+          setHasAdminDoc(false);
+        }
+      }
+    } else {
+      setHasAdminDoc(false);
+    }
     return Boolean(auth.currentUser);
+  };
+
+  const reauthenticateAdmin = async (password?: string): Promise<void> => {
+    const current = auth.currentUser;
+    if (!current) throw new Error('No active authenticated session.');
+    const providerIds = current.providerData.map((p) => p.providerId);
+
+    if (password && current.email && providerIds.includes('password')) {
+      const cred = EmailAuthProvider.credential(current.email, password);
+      await reauthenticateWithCredential(current, cred);
+    } else if (providerIds.includes('google.com')) {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({
+        prompt: 'select_account',
+        ...(current.email ? { login_hint: current.email } : {}),
+      });
+      await reauthenticateWithPopup(current, provider);
+    } else if (password && current.email) {
+      const cred = EmailAuthProvider.credential(current.email, password);
+      await reauthenticateWithCredential(current, cred);
+    } else {
+      throw new Error('Enter your account password to re-verify your identity.');
+    }
+
+    await current.reload();
+    setUser(auth.currentUser);
+    setLastReauthAt(Date.now());
+    setAuthRevision((prev) => prev + 1);
   };
 
   const signOut = async () => {
     setProfile(null);
     setUser(null);
     setHasAdminDoc(false);
+    setLastReauthAt(null);
     try {
       localStorage.removeItem('obsidiuss_cached_user');
     } catch {
@@ -493,12 +584,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const updateProfileData = async (data: Partial<UserProfile>) => {
     if (!profile || !user) return;
+    const safeData: Partial<UserProfile> = { ...data };
+    delete safeData.role;
+    delete safeData.uid;
+    delete safeData.email;
+    delete safeData.joinedAt;
+
+    const now = new Date().toISOString();
+    const patch = Object.fromEntries(
+      Object.entries({ ...safeData, updatedAt: now }).filter(([, v]) => v !== undefined)
+    );
     const updated: UserProfile = {
       ...profile,
-      ...data,
-      updatedAt: new Date().toISOString(),
+      ...safeData,
+      role: profile.role,
+      uid: user.uid,
+      updatedAt: now,
     };
     setProfile(updated);
+    try {
+      localStorage.setItem('obsidiuss_cached_user', JSON.stringify(updated));
+    } catch {
+      // ignore storage errors
+    }
 
     if (auth.currentUser && (data.displayName || data.photoURL !== undefined)) {
       try {
@@ -514,9 +622,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     }
 
+    const publicChanged =
+      data.displayName !== undefined ||
+      data.photoURL !== undefined ||
+      data.bio !== undefined ||
+      data.discordHandle !== undefined ||
+      data.youtubeHandle !== undefined;
+
     try {
-      await setDoc(doc(db, 'users', user.uid), updated, { merge: true });
-      await syncPublicProfileDoc(updated);
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        await updateDoc(userRef, patch);
+      } catch {
+        await setDoc(userRef, updated, { merge: true });
+      }
+      if (publicChanged) {
+        await syncPublicProfileDoc(updated);
+        try {
+          const sig = `${updated.displayName}|${updated.photoURL || ''}|${updated.role}|${updated.bio || ''}|${updated.discordHandle || ''}|${updated.youtubeHandle || ''}`;
+          localStorage.setItem(`obsidiuss_pub_sig_${updated.uid}`, sig);
+        } catch {
+          // ignore
+        }
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
     }
@@ -572,11 +700,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const isVerifiedUser = Boolean(user);
 
   const isMainAdmin = Boolean(
-    user?.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+    user?.emailVerified &&
+      user?.email &&
+      user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
   );
 
-  const isAdmin = Boolean(isMainAdmin || hasAdminDoc);
+  const isUnverifiedAdminCandidate = Boolean(
+    user &&
+      !user.emailVerified &&
+      user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  );
+
+  const isAdmin = Boolean(user?.emailVerified && (isMainAdmin || hasAdminDoc));
   const isCreator = Boolean(isMainAdmin);
+  const isVip = profile?.role === 'VIP';
 
   return (
     <AuthContext.Provider
@@ -586,7 +723,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         loading,
         isAdmin,
         isCreator,
+        isVip,
         isVerifiedUser,
+        isUnverifiedAdminCandidate,
+        lastReauthAt,
         pendingEmailLinkPrompt,
         emailLinkError,
         signInWithGoogle,
@@ -598,6 +738,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         sendPasswordReset,
         resendVerificationEmail,
         refreshAuthUser,
+        reauthenticateAdmin,
         signOut,
         updateProfileData,
         toggleBookmark,

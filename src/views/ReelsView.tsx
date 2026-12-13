@@ -432,15 +432,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
-            Reels
-          </h1>
-          <p className="text-sm text-slate-600">
-            Short project clips and tutorials. Double-tap to like or switch to Explore Grid.
-          </p>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
+        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
+          Reels
+        </h1>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           {/* Feed / Explore Grid Toggle */}

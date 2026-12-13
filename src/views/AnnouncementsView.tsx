@@ -15,7 +15,7 @@ interface AnnouncementsViewProps {
   onNavigate?: (tab: string, options?: NavigateOptions) => void;
 }
 
-export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate }) => {
+export const AnnouncementsView: React.FC<AnnouncementsViewProps> = () => {
   const { announcements, loading } = useData();
   const { showToast } = useToast();
 
@@ -50,17 +50,10 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
       {/* Header */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-700">
-          <Bell className="w-4 h-4 text-blue-700" />
-          <span>Devlogs</span>
-        </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
-          Devlogs &amp; Release Notes
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
+          Devlogs
         </h1>
-        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-          Technical changelogs, architecture notes, and software updates published by Obsidiuss.
-        </p>
       </div>
 
       {/* Announcements Stream */}
@@ -155,45 +148,6 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({ onNavigate
           })}
         </div>
       )}
-
-      {/* Cross-Page Internal Links */}
-      <div className="p-6 rounded-lg border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <p className="text-xs text-slate-600">
-          Downloads and forum discussions referenced in these devlogs:
-        </p>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <a
-            href="/resources"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('resources');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-xs font-semibold text-white transition-colors"
-          >
-            Downloads
-          </a>
-          <a
-            href="/projects"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('projects');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
-          >
-            Projects
-          </a>
-          <a
-            href="/community"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('community');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
-          >
-            Forum
-          </a>
-        </div>
-      </div>
     </div>
   );
 };

@@ -213,20 +213,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-up">
       {/* Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-mono font-semibold text-blue-700">
-            Channels &amp; direct messages
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
-            {mode === 'chat' ? 'Live Community Lounge' : 'Private Direct Messages'}
-          </h1>
-          <p className="text-xs text-slate-600">
-            {mode === 'chat'
-              ? 'Topic channels synced across connected members.'
-              : 'Private 1-on-1 conversations visible only to you and the recipient.'}
-          </p>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
+          {mode === 'chat' ? 'Live Chat' : 'Direct Messages'}
+        </h1>
 
         {/* Mode Toggle */}
         <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 border border-slate-200 w-fit">
@@ -268,11 +258,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
             <h2 className="font-display text-xl font-bold text-zinc-950">
-              Sign In to Chat &amp; Message
+              Sign in to chat
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              You can browse projects, announcements, and releases freely. Create an account or
-              sign in with Google or Email OTP to join live channels and private DMs.
+              Sign in to join live channels and direct messages.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">

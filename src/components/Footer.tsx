@@ -47,10 +47,10 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
   ];
 
   return (
-    <footer className="w-full border-t border-slate-200 bg-white text-slate-600 mt-16 relative">
+    <footer className="w-full border-t border-slate-200 bg-white text-slate-600 mt-12 sm:mt-16 relative">
       <div className="h-[2px] w-full bg-zinc-950" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 lg:pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 lg:pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
           {/* Creator Brand Column */}
           <div className="lg:col-span-2 space-y-4">
             <a
@@ -67,8 +67,8 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
               </span>
             </a>
             <p className="text-xs text-slate-600 max-w-sm leading-relaxed">
-              Built and maintained by <strong className="font-semibold text-zinc-950">Obsidiuss</strong>. Software
-              releases, projects, live chat, and community reels.
+              Software releases, projects, live chat, and reels by{' '}
+              <strong className="font-semibold text-zinc-950">Obsidiuss</strong>.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2">
               <PWAInstallButton />
@@ -171,8 +171,6 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
         <div className="border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2 text-center sm:text-left">
             <span className="font-semibold text-zinc-950">OBSIDIUSS HUB</span>
-            <span>·</span>
-            <span>Creator: Obsidiuss</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5">

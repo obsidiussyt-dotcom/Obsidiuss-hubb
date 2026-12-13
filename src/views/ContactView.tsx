@@ -57,16 +57,10 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10">
-      <div className="space-y-2 text-center max-w-2xl mx-auto">
-        <p className="text-xs font-mono font-semibold text-blue-700">
-          Contact Obsidiuss
-        </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
-          Send a Message
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
+          Contact
         </h1>
-        <p className="text-sm text-slate-600">
-          Bug reports, technical feedback, and project inquiries.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 sm:gap-8">
@@ -167,7 +161,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
               <h3 className="text-sm font-bold">Discord Community</h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Join the official Discord server for discussions, devlogs, and troubleshooting.
+              Community server for discussions and support.
             </p>
             <a
               href="https://discord.com/invite/aAgf7bnCNd"

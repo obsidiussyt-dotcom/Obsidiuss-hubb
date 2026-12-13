@@ -8,7 +8,15 @@ import {
   browserPopupRedirectResolver,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  doc,
+  getDocFromServer,
+  type Firestore,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics, isSupported } from 'firebase/analytics';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -16,13 +24,34 @@ import firebaseConfig from '../firebase-applet-config.json';
 // Initialize the Firebase app with the target project configuration
 const app = initializeApp(firebaseConfig);
 
-// Connect to default Firestore or specified database instance
-export const db =
+const targetDatabaseId =
   firebaseConfig.firestoreDatabaseId &&
   firebaseConfig.firestoreDatabaseId !== '(default)' &&
   firebaseConfig.firestoreDatabaseId !== ''
-    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-    : getFirestore(app);
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+// Enable persistent multi-tab IndexedDB local cache so Firestore serves instant cached
+// snapshots while syncing changes in the background.
+function createFirestoreInstance(): Firestore {
+  if (typeof window !== 'undefined') {
+    try {
+      const settings = {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      };
+      return targetDatabaseId
+        ? initializeFirestore(app, settings, targetDatabaseId)
+        : initializeFirestore(app, settings);
+    } catch {
+      // Fallback if already initialized or IndexedDB is blocked in private mode
+    }
+  }
+  return targetDatabaseId ? getFirestore(app, targetDatabaseId) : getFirestore(app);
+}
+
+export const db = createFirestoreInstance();
 
 // Initialize Auth synchronously with ordered browser persistence layers so sessions
 // survive page reloads, new tabs, and embedded preview iframes without async race conditions.
@@ -55,18 +84,20 @@ export const storage = getStorage(app);
 storage.maxUploadRetryTime = 12000;
 storage.maxOperationRetryTime = 8000;
 
-// Safe client-side Google Analytics initialization (skips SSR / unsupported sandboxes)
+// Safe client-side Google Analytics initialization (deferred so first render isn't blocked)
 export let analytics: ReturnType<typeof getAnalytics> | null = null;
 if (typeof window !== 'undefined') {
-  isSupported()
-    .then((supported) => {
-      if (supported && firebaseConfig.measurementId) {
-        analytics = getAnalytics(app);
-      }
-    })
-    .catch(() => {
-      // Analytics unsupported or blocked (e.g., adblocker or cookie policy)
-    });
+  window.setTimeout(() => {
+    isSupported()
+      .then((supported) => {
+        if (supported && firebaseConfig.measurementId) {
+          analytics = getAnalytics(app);
+        }
+      })
+      .catch(() => {
+        // Analytics unsupported or blocked (e.g., adblocker or cookie policy)
+      });
+  }, 1200);
 }
 
 export enum OperationType {
@@ -131,6 +162,10 @@ async function testConnection() {
   }
 }
 
-testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 800);
+}
 
 export default app;

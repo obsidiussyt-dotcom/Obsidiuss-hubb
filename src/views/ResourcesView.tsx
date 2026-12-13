@@ -8,9 +8,6 @@ import {
   ArrowUpDown,
   Bookmark,
   Layers,
-  FolderGit2,
-  Users,
-  Mail,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -43,7 +40,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   initialCategory = 'all',
   initialSearch = '',
   onFilterChange,
-  onNavigate,
 }) => {
   const { resources, categories: customCategories, loading } = useData();
   const { profile, toggleBookmark } = useAuth();
@@ -121,31 +117,24 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
-      {/* Header Banner */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-700">
-          <Download className="w-4 h-4 text-blue-700" />
-          <span>Software distribution</span>
-        </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
-          Software Releases &amp; Downloads
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 sm:space-y-8">
+      {/* Header */}
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
+          Downloads
         </h1>
-        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-          Download verified client engines, Minecraft mods, Android APKs, PC software, and developer source code packages maintained by Obsidiuss.
-        </p>
       </div>
 
       {/* Control Bar: Categories, Search & Sort */}
       <div className="space-y-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           {categories.map((cat) => {
             const active = activeCategory === cat.id;
             return (
               <button
                 key={cat.id}
                 onClick={() => handleCategoryChange(cat.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`min-h-[40px] flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-zinc-950 text-white'
                     : 'bg-white hover:bg-slate-50 text-slate-600 hover:text-zinc-950 border border-slate-200'
@@ -164,7 +153,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           })}
         </div>
 
-        <div className="p-3 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-3 rounded-md bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -172,7 +161,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Filter by name, tag, or version"
-              className="w-full pl-9 pr-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
+              className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
             />
           </div>
 
@@ -274,7 +263,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             return (
               <div
                 key={res.id}
-                className="group rounded-lg border border-slate-200 hover:border-zinc-400 bg-white overflow-hidden flex flex-col justify-between transition-colors"
+                className="group rounded-md border border-slate-200 hover:border-zinc-950 bg-white overflow-hidden flex flex-col justify-between transition-colors"
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
@@ -283,6 +272,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         src={res.thumbnailUrl}
                         alt={res.title}
                         referrerPolicy="no-referrer"
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -293,7 +284,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
 
                     <button
                       onClick={(e) => handleBookmarkToggle(e, res.id)}
-                      className="absolute top-2.5 right-2.5 p-1.5 rounded-md bg-zinc-950/80 hover:bg-zinc-950 text-white/80 hover:text-white transition-colors"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center absolute top-2.5 right-2.5 p-1.5 rounded-md bg-zinc-950/85 hover:bg-zinc-950 text-white/85 hover:text-white transition-colors"
                       title={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
                     >
                       <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current text-blue-400' : ''}`} />
@@ -338,12 +329,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           })}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="border border-slate-200 rounded-md divide-y divide-slate-200 bg-white">
           {filteredResources.map((res) => (
             <div
               key={res.id}
               onClick={() => onSelectResource(res)}
-              className="p-4 rounded-lg border border-slate-200 hover:border-zinc-400 bg-white cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
+              className="p-4 hover:bg-slate-50 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
             >
               <div className="flex items-start sm:items-center gap-4">
                 {res.thumbnailUrl ? (
@@ -351,10 +342,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     src={res.thumbnailUrl}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="w-16 h-16 rounded-md object-cover shrink-0 border border-slate-200"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-md object-cover shrink-0 border border-slate-200"
                   />
                 ) : (
-                  <div className="w-16 h-16 rounded-md bg-zinc-950 flex items-center justify-center shrink-0">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-md bg-zinc-950 flex items-center justify-center shrink-0">
                     <Download className="w-6 h-6 text-blue-600" />
                   </div>
                 )}
@@ -390,7 +383,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     e.stopPropagation();
                     onSelectResource(res);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download</span>
@@ -400,51 +393,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           ))}
         </div>
       )}
-
-      {/* Cross-Page Internal Navigation Strip */}
-      <div className="p-6 rounded-lg border border-slate-200 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="text-sm font-bold text-zinc-950">Related Sections</h3>
-          <p className="text-xs text-slate-600">
-            Explore active engineering projects, ask setup questions in the forum, or contact Obsidiuss.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <a
-            href="/projects"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('projects');
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
-          >
-            <FolderGit2 className="w-3.5 h-3.5 text-blue-700" />
-            <span>Projects</span>
-          </a>
-          <a
-            href="/community"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('community');
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-zinc-900 transition-colors"
-          >
-            <Users className="w-3.5 h-3.5 text-blue-700" />
-            <span>Forum</span>
-          </a>
-          <a
-            href="/contact"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('contact');
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-xs font-semibold text-white transition-colors"
-          >
-            <Mail className="w-3.5 h-3.5" />
-            <span>Contact</span>
-          </a>
-        </div>
-      </div>
     </div>
   );
 };

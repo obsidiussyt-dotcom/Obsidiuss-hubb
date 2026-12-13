@@ -8,16 +8,11 @@ import {
   Menu,
   X,
   ChevronDown,
+  ChevronRight,
   BookOpen,
   CheckCheck,
   Pin,
   Mail,
-  MessageSquare,
-  Film,
-  FolderGit2,
-  Download,
-  Users,
-  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -73,12 +68,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const navItems = [
-    { id: 'home', label: 'Overview', icon: LayoutGrid },
-    { id: 'projects', label: 'Projects', icon: FolderGit2 },
-    { id: 'resources', label: 'Downloads', icon: Download },
-    { id: 'reels', label: 'Reels', icon: Film },
-    { id: 'chat', label: 'Chat', icon: MessageSquare },
-    { id: 'community', label: 'Forum', icon: Users },
+    { id: 'home', label: 'Overview' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'resources', label: 'Downloads' },
+    { id: 'reels', label: 'Reels' },
+    { id: 'chat', label: 'Chat' },
+    { id: 'community', label: 'Forum' },
   ];
 
   const handleNavClick = (tabId: string) => {
@@ -91,24 +86,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-4 sm:gap-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-12 lg:h-16 flex items-center justify-between gap-3 sm:gap-8">
+        {/* Zone 1: Brand Wordmark */}
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             handleNavClick('home');
           }}
-          className="flex items-center gap-2.5 group text-left focus:outline-none whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 sm:gap-2.5 group text-left focus:outline-none whitespace-nowrap shrink-0 min-h-[44px]"
         >
-          <BrandLogo size={32} />
-          <span className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 group-hover:text-blue-700 transition-colors whitespace-nowrap">
+          <BrandLogo size={26} className="lg:hidden" />
+          <BrandLogo size={32} className="hidden lg:block" />
+          <span className="font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight text-zinc-950 group-hover:text-blue-700 transition-colors whitespace-nowrap">
             OBSIDIUSS
           </span>
         </a>
 
-        {/* Zone 2: Clean Typographic Navigation Links */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6">
+        {/* Zone 2: Desktop Typographic Navigation */}
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-7">
           {navItems.map((item) => {
             const active =
               currentTab === item.id || (item.id === 'chat' && currentTab === 'dms');
@@ -122,30 +118,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                   handleNavClick(item.id);
                 }}
                 aria-current={active ? 'page' : undefined}
-                className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active ? 'text-blue-700 font-semibold' : 'text-slate-600 hover:text-zinc-950'
                 }`}
               >
                 {item.label}
                 {active && (
-                  <span className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-blue-700" />
+                  <span className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-blue-700" />
                 )}
               </a>
             );
           })}
         </nav>
 
-        {/* Zone 3: Actions & User Account */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Actions & Account */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={openSearch}
-            className="min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-50 hover:bg-slate-100 text-zinc-800 border border-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[44px] min-w-[44px] lg:min-h-[36px] lg:min-w-0 flex items-center justify-center lg:gap-2 lg:px-3 lg:py-1.5 rounded-md bg-white lg:bg-slate-50 hover:bg-slate-100 text-zinc-900 border border-transparent lg:border-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
             title="Search hub (Cmd+K)"
+            aria-label="Search"
           >
-            <Search className="w-3.5 h-3.5 text-slate-600" />
-            <span className="hidden md:inline">Search</span>
-            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-mono bg-white border border-slate-200 rounded text-slate-500">
+            <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-zinc-800 lg:text-slate-600" />
+            <span className="hidden lg:inline">Search</span>
+            <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-xs font-mono bg-white border border-slate-200 rounded text-slate-500">
               ⌘K
             </kbd>
           </button>
@@ -157,22 +154,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => {
                 setNotifOpen(!notifOpen);
                 setUserDropdownOpen(false);
+                setMobileMenuOpen(false);
               }}
-              className="relative min-h-[36px] min-w-[36px] flex items-center justify-center p-2 rounded-md bg-slate-50 hover:bg-slate-100 text-zinc-800 border border-slate-200 transition-colors"
+              className="relative min-h-[44px] min-w-[44px] lg:min-h-[36px] lg:min-w-[36px] flex items-center justify-center rounded-md bg-white lg:bg-slate-50 hover:bg-slate-100 text-zinc-900 border border-transparent lg:border-slate-200 transition-colors"
               title="Devlogs and Alerts"
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded bg-blue-700 text-white text-xs font-semibold tabular-nums flex items-center justify-center">
+                <span className="absolute top-1.5 right-1.5 lg:-top-1 lg:-right-1 min-w-[16px] h-[16px] px-1 rounded bg-blue-700 text-white text-[10px] font-semibold tabular-nums flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="animate-modal-pop absolute right-0 mt-2 w-80 rounded-lg border border-slate-200 bg-white shadow-lg p-3 z-50">
-                <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-slate-100">
+              <div className="animate-modal-pop fixed lg:absolute left-3 right-3 lg:left-auto lg:right-0 mt-2 lg:w-80 rounded-md border border-slate-200 bg-white shadow-md p-3 z-50">
+                <div className="flex items-center justify-between px-1 pb-2 mb-2 border-b border-slate-200">
                   <span className="text-xs font-semibold text-zinc-950">Devlogs &amp; Alerts</span>
                   {unreadCount > 0 && (
                     <button
@@ -191,7 +189,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     No announcements published yet.
                   </p>
                 ) : (
-                  <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                  <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                     {recentAnnouncements.map((ann) => {
                       const isUnread = !readIds.includes(ann.id);
                       return (
@@ -202,10 +200,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                             if (isUnread) setReadIds((prev) => [...prev, ann.id]);
                             handleNavClick('announcements');
                           }}
-                          className={`w-full text-left p-2.5 rounded-md transition-colors border ${
-                            isUnread
-                              ? 'bg-blue-50 border-blue-200 hover:bg-blue-100/70'
-                              : 'bg-slate-50 border-slate-200/70 hover:bg-slate-100'
+                          className={`w-full text-left py-2.5 px-2 transition-colors ${
+                            isUnread ? 'bg-blue-50/70 hover:bg-blue-50' : 'hover:bg-slate-50'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-0.5">
@@ -237,7 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => handleNavClick('admin')}
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-md text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+              className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-md text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                 currentTab === 'admin'
                   ? 'bg-zinc-950 border-zinc-950 text-white'
                   : 'bg-white hover:bg-zinc-950 border-zinc-900 text-zinc-950 hover:text-white'
@@ -248,7 +244,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* Account Menu */}
+          {/* Account Menu (Desktop & Tablet) */}
           {user || profile ? (
             <div className="relative">
               <button
@@ -256,8 +252,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => {
                   setUserDropdownOpen(!userDropdownOpen);
                   setNotifOpen(false);
+                  setMobileMenuOpen(false);
                 }}
-                className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1 min-h-[36px] rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] lg:min-h-[36px] flex items-center gap-2 px-1.5 lg:px-2.5 lg:py-1 rounded-md bg-white lg:bg-slate-50 hover:bg-slate-100 border border-transparent lg:border-slate-200 transition-colors whitespace-nowrap shrink-0"
+                aria-label="Account menu"
               >
                 <UserAvatar
                   src={profile?.photoURL || user?.photoURL || undefined}
@@ -265,18 +263,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                   sizeClass="w-7 h-7 text-xs"
                   className="rounded"
                 />
-                <span className="hidden sm:inline text-xs font-medium text-zinc-950 max-w-[100px] truncate">
+                <span className="hidden lg:inline text-xs font-medium text-zinc-950 max-w-[100px] truncate">
                   {profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Member'}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 hidden sm:block" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 hidden lg:block" />
               </button>
 
               {userDropdownOpen && (
                 <div
-                  className="animate-modal-pop absolute right-0 mt-2 w-60 rounded-lg border border-slate-200 bg-white shadow-lg p-2 z-50"
+                  className="animate-modal-pop absolute right-0 mt-2 w-60 rounded-md border border-slate-200 bg-white shadow-md p-2 z-50"
                   onClick={() => setUserDropdownOpen(false)}
                 >
-                  <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                  <div className="px-3 py-2 border-b border-slate-200 mb-1">
                     <p className="text-xs font-semibold text-zinc-950 truncate">
                       {profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Member'}
                     </p>
@@ -294,7 +292,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleNavClick('dashboard')}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-800 hover:text-blue-700 hover:bg-slate-50 rounded-md transition-colors text-left"
+                    className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-800 hover:text-blue-700 hover:bg-slate-50 rounded transition-colors text-left"
                   >
                     <UserIcon className="w-4 h-4 text-slate-500" />
                     My Profile &amp; Activity
@@ -303,7 +301,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleNavClick('dms')}
-                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-zinc-800 hover:text-blue-700 hover:bg-slate-50 rounded-md transition-colors text-left"
+                    className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 text-xs font-medium text-zinc-800 hover:text-blue-700 hover:bg-slate-50 rounded transition-colors text-left"
                   >
                     <span className="flex items-center gap-2">
                       <Mail className="w-4 h-4 text-slate-500" />
@@ -316,31 +314,33 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onOpenRules}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-800 hover:text-zinc-950 hover:bg-slate-50 rounded-md transition-colors text-left"
-                  >
-                    <BookOpen className="w-4 h-4 text-slate-500" />
-                    Community Rules
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={onOpenRules}
+                      className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-800 hover:text-zinc-950 hover:bg-slate-50 rounded transition-colors text-left"
+                    >
+                      <BookOpen className="w-4 h-4 text-slate-500" />
+                      Community Rules
+                    </button>
+                  )}
 
                   {isAdmin && (
                     <button
                       type="button"
                       onClick={() => handleNavClick('admin')}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-slate-100 rounded-md transition-colors text-left"
+                      className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-slate-100 rounded transition-colors text-left"
                     >
                       <ShieldAlert className="w-4 h-4 text-blue-700" />
                       Admin Control Panel
                     </button>
                   )}
 
-                  <div className="border-t border-slate-100 mt-1 pt-1">
+                  <div className="border-t border-slate-200 mt-1 pt-1">
                     <button
                       type="button"
                       onClick={() => signOut()}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-md transition-colors text-left"
+                      className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded transition-colors text-left"
                     >
                       <LogOut className="w-4 h-4" />
                       Sign Out
@@ -353,7 +353,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => handleNavClick('signin')}
-              className="flex items-center gap-2 px-4 py-2 min-h-[36px] rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:flex items-center gap-2 px-4 py-1.5 min-h-[36px] rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <UserIcon className="w-3.5 h-3.5" />
               <span>Sign In</span>
@@ -363,99 +363,89 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile Menu Hamburger */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden min-h-[36px] min-w-[36px] flex items-center justify-center p-2 rounded-md bg-slate-50 text-zinc-800 hover:text-blue-700 border border-slate-200 transition-colors"
+            onClick={() => {
+              setMobileMenuOpen(!mobileMenuOpen);
+              setNotifOpen(false);
+              setUserDropdownOpen(false);
+            }}
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-white hover:bg-slate-100 text-zinc-950 transition-colors"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Ultra-Classic Mobile Ruled Directory Drawer */}
       {mobileMenuOpen && (
-        <div className="animate-fade-up lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2 shadow-lg">
-          <div className="grid grid-cols-2 gap-2">
-            {navItems.map((item) => {
-              const Icon = item.icon;
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pb-5 shadow-md">
+          <nav aria-label="Mobile menu" className="divide-y divide-slate-200">
+            {[
+              ...navItems,
+              { id: 'dms', label: 'Direct Messages' },
+              { id: 'announcements', label: 'Devlogs' },
+              { id: 'about', label: 'About' },
+              { id: 'contact', label: 'Contact' },
+            ].map((item) => {
               const active = currentTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleNavClick(item.id)}
-                  className={`flex items-center gap-2.5 p-3 rounded-md text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-blue-700 text-white font-semibold'
-                      : 'bg-slate-50 text-zinc-800 hover:bg-slate-100 border border-slate-200'
+                  className={`w-full min-h-[44px] flex items-center justify-between py-2.5 text-sm transition-colors text-left ${
+                    active ? 'text-blue-700 font-semibold' : 'text-zinc-900 font-medium'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
+                  <span>{item.label}</span>
+                  <ChevronRight
+                    className={`w-4 h-4 ${active ? 'text-blue-700' : 'text-slate-400'}`}
+                  />
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => handleNavClick('dms')}
-              className={`flex items-center gap-2.5 p-3 rounded-md text-xs font-medium transition-colors ${
-                currentTab === 'dms'
-                  ? 'bg-blue-700 text-white font-semibold'
-                  : 'bg-slate-50 text-zinc-800 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              <Mail className="w-4 h-4" />
-              Direct Messages
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('announcements')}
-              className={`flex items-center gap-2.5 p-3 rounded-md text-xs font-medium transition-colors ${
-                currentTab === 'announcements'
-                  ? 'bg-blue-700 text-white font-semibold'
-                  : 'bg-slate-50 text-zinc-800 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              <Bell className="w-4 h-4" />
-              Devlogs
-            </button>
+          </nav>
+
+          <div className="pt-3 mt-1 border-t border-slate-200 flex flex-col gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenRules();
+                }}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-md border border-slate-300 bg-white text-zinc-900 text-xs font-semibold"
+              >
+                <BookOpen className="w-4 h-4 text-slate-600" />
+                <span>Community Guidelines &amp; Rules</span>
+              </button>
+            )}
+
+            {!user && !profile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openAuth();
+                }}
+                className="w-full min-h-[44px] rounded-md bg-blue-700 text-white text-xs font-semibold"
+              >
+                Sign In
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleNavClick('admin')}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-md bg-zinc-950 text-white text-xs font-semibold"
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Admin Control Panel</span>
+              </button>
+            )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenRules();
-            }}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-md bg-slate-50 border border-slate-200 text-zinc-800 text-xs font-semibold transition-colors"
-          >
-            <BookOpen className="w-4 h-4 text-slate-600" />
-            <span>Community Guidelines &amp; Rules</span>
-          </button>
-
-          {!user && !profile && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                openAuth();
-              }}
-              className="w-full py-2.5 px-3 rounded-md bg-blue-700 text-white text-xs font-semibold transition-colors"
-            >
-              Quick Sign In
-            </button>
-          )}
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => handleNavClick('admin')}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-md bg-zinc-950 text-white text-xs font-semibold transition-colors"
-            >
-              <ShieldAlert className="w-4 h-4" />
-              <span>Admin Management Dashboard</span>
-            </button>
-          )}
         </div>
       )}
     </header>

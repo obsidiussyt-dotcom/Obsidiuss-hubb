@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { Resource } from '../types';
+import { Resource, ResourceCategory } from '../types';
 import type { NavigateOptions } from '../App';
 
 interface HomeViewProps {
@@ -66,39 +66,61 @@ export const HomeView: React.FC<HomeViewProps> = ({
     { id: 'dev-tools', label: 'Dev Tools' },
   ];
 
+  const quickIndexCategories: { label: string; category: ResourceCategory }[] = [
+    { label: 'Minecraft', category: 'minecraft' },
+    { label: 'Android', category: 'android' },
+    { label: 'PC Software', category: 'pc-software' },
+    { label: 'Source Code', category: 'source-code' },
+  ];
+
   return (
-    <div className="bg-white pb-16">
-      {/* Clean Hero */}
+    <div className="bg-white pb-12 sm:pb-16">
+      {/* Ultra-Classic Editorial Hero */}
       <section className="border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className={spotlightResource ? 'lg:col-span-7 space-y-6' : 'lg:col-span-9 space-y-6'}>
-              <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.08] [text-wrap:balance]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className={spotlightResource ? 'lg:col-span-7 space-y-5' : 'lg:col-span-9 space-y-5'}>
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.08] [text-wrap:balance]">
                 Software, Builds &amp; Open Source by Obsidiuss.
               </h1>
-              <p className="text-base text-slate-600 max-w-xl leading-relaxed">
-                Verified downloads for Minecraft packages, Android builds, PC tools, and active
-                development projects.
+
+              <p className="text-sm sm:text-base text-slate-600 max-w-xl leading-relaxed">
+                Verified downloads, native utilities, and public source repositories.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => navigate('resources')}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-4 h-4 shrink-0" />
                   <span>Browse Downloads</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigate('projects')}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
                 >
                   <span>Projects</span>
-                  <ArrowUpRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </button>
+              </div>
+
+              {/* Quick Archive Index */}
+              <div className="pt-3 border-t border-slate-200 flex items-center gap-4 overflow-x-auto no-scrollbar">
+                <span className="text-xs font-mono text-slate-500 shrink-0">Index:</span>
+                {quickIndexCategories.map((item) => (
+                  <button
+                    key={item.category}
+                    type="button"
+                    onClick={() => navigate('resources', { category: item.category })}
+                    className="min-h-[36px] text-xs font-medium text-zinc-800 hover:text-blue-700 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -107,7 +129,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectResource(spotlightResource)}
-                  className="w-full text-left rounded-lg border border-slate-200 hover:border-zinc-950 bg-white overflow-hidden transition-colors group block"
+                  className="w-full text-left rounded-md border border-slate-200 hover:border-zinc-950 bg-white overflow-hidden transition-colors group block"
                 >
                   {spotlightResource.thumbnailUrl && (
                     <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
@@ -115,21 +137,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         src={spotlightResource.thumbnailUrl}
                         alt={spotlightResource.title}
                         referrerPolicy="no-referrer"
+                        fetchPriority="high"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>
                   )}
-                  <div className="p-5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs text-blue-700 font-medium tabular-nums">
+                  <div className="p-4 sm:p-5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-blue-700 font-mono font-medium tabular-nums">
                       <span>
                         Latest Release · {spotlightResource.version}
                       </span>
                       <ArrowUpRight className="w-4 h-4 shrink-0" />
                     </div>
-                    <h2 className="text-lg font-bold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+                    <h2 className="font-display text-base sm:text-lg font-bold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
                       {spotlightResource.title}
                     </h2>
-                    <p className="text-sm text-slate-600 line-clamp-2">
+                    <p className="text-xs sm:text-sm text-slate-600 line-clamp-2">
                       {spotlightResource.description}
                     </p>
                   </div>
@@ -140,14 +164,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Downloads */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 space-y-6">
+      {/* Downloads Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 space-y-5">
         <div className="flex items-end justify-between gap-4 border-b border-slate-200">
-          <div className="flex items-center gap-6 overflow-x-auto no-scrollbar">
-            <h2 className="font-display text-2xl font-bold text-zinc-950 tracking-tight pb-3 shrink-0">
+          <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight pb-3 shrink-0">
               Downloads
             </h2>
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-4 sm:gap-5">
               {categories.map((cat) => {
                 const active = selectedCategory === cat.id;
                 return (
@@ -155,7 +179,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`pb-3 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 -mb-px transition-colors ${
+                    className={`min-h-[44px] pb-3 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 border-b-2 -mb-px transition-colors ${
                       active
                         ? 'border-blue-700 text-zinc-950 font-semibold'
                         : 'border-transparent text-slate-500 hover:text-zinc-950'
@@ -171,7 +195,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => navigate('resources')}
-            className="pb-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[44px] pb-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0"
           >
             <span>View all</span>
             <ChevronRight className="w-4 h-4" />
@@ -179,22 +203,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-64 rounded-lg border border-slate-200 bg-slate-50"
+                className="h-24 md:h-60 rounded-md border border-slate-200 bg-slate-50"
               />
             ))}
           </div>
         ) : displayResources.length === 0 ? (
-          <div className="py-12 border border-slate-200 rounded-lg text-center space-y-3">
+          <div className="py-10 border border-slate-200 rounded-md text-center space-y-3">
             <p className="text-sm text-slate-600">No releases in this category yet.</p>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => setCurrentTab('admin')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Publish Release</span>
@@ -202,64 +226,118 @@ export const HomeView: React.FC<HomeViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {displayResources.map((res) => (
-              <article
-                key={res.id}
-                className="rounded-lg border border-slate-200 hover:border-zinc-400 bg-white overflow-hidden flex flex-col justify-between transition-colors group"
-              >
-                <div>
-                  <div className="h-44 w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
+          <>
+            {/* Mobile Compact Ruled Directory Rows */}
+            <div className="md:hidden border border-slate-200 rounded-md divide-y divide-slate-200 bg-white">
+              {displayResources.map((res) => (
+                <div
+                  key={res.id}
+                  onClick={() => onSelectResource(res)}
+                  className="p-3 flex items-center justify-between gap-3 active:bg-slate-50 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
                     {res.thumbnailUrl ? (
                       <img
                         src={res.thumbnailUrl}
-                        alt={res.title}
+                        alt=""
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-12 h-12 rounded border border-slate-200 object-cover shrink-0 bg-zinc-950"
                       />
                     ) : (
-                      <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
-                        <Download className="w-7 h-7 text-blue-600" />
+                      <div className="w-12 h-12 rounded bg-zinc-950 flex items-center justify-center shrink-0">
+                        <Download className="w-5 h-5 text-blue-500" />
                       </div>
                     )}
+                    <div className="min-w-0">
+                      <h3 className="font-display text-sm font-bold text-zinc-950 truncate">
+                        {res.title}
+                      </h3>
+                      <p className="text-xs font-mono text-slate-500 truncate tabular-nums">
+                        <span className="text-blue-700">{res.category}</span> · {res.version}
+                        {res.fileSize ? ` · ${res.fileSize}` : ''}
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="p-5 space-y-1.5">
-                    <p className="text-xs font-medium text-blue-700 tabular-nums">
-                      {res.category} · {res.version}
-                    </p>
-                    <h3 className="font-display text-base font-bold text-zinc-950 group-hover:text-blue-700 transition-colors line-clamp-1">
-                      {res.title}
-                    </h3>
-                    <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                      {res.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-5 pb-5 pt-2 flex items-center justify-between gap-3">
-                  <span className="text-xs font-mono text-slate-500 tabular-nums">
-                    {res.fileSize || 'Package'}
-                  </span>
                   <button
                     type="button"
-                    onClick={() => onSelectResource(res)}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 py-2 px-4 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectResource(res);
+                    }}
+                    aria-label={`Download ${res.title}`}
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 shrink-0 transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
+                    <span>Get</span>
                   </button>
                 </div>
-              </article>
-            ))}
-          </div>
+              ))}
+            </div>
+
+            {/* PC / Tablet 3-Column Classic Archive Grid */}
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {displayResources.map((res) => (
+                <article
+                  key={res.id}
+                  className="rounded-md border border-slate-200 hover:border-zinc-950 bg-white overflow-hidden flex flex-col justify-between transition-colors group"
+                >
+                  <div>
+                    <div className="h-44 w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
+                      {res.thumbnailUrl ? (
+                        <img
+                          src={res.thumbnailUrl}
+                          alt={res.title}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
+                          <Download className="w-7 h-7 text-blue-600" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-5 space-y-1.5">
+                      <p className="text-xs font-mono font-medium text-blue-700 tabular-nums">
+                        {res.category} · {res.version}
+                      </p>
+                      <h3 className="font-display text-base font-bold text-zinc-950 group-hover:text-blue-700 transition-colors line-clamp-1">
+                        {res.title}
+                      </h3>
+                      <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                        {res.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5 pt-2 flex items-center justify-between gap-3">
+                    <span className="text-xs font-mono text-slate-500 tabular-nums">
+                      {res.fileSize || 'Package'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectResource(res)}
+                      className="min-h-[38px] inline-flex items-center gap-1.5 py-2 px-4 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </section>
 
-      {/* Projects */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 space-y-6">
+      {/* Projects Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 space-y-5">
         <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3">
-          <h2 className="font-display text-2xl font-bold text-zinc-950 tracking-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
             Projects
           </h2>
           <button
@@ -277,18 +355,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {[1, 2].map((i) => (
               <div
                 key={i}
-                className="h-64 rounded-lg border border-slate-200 bg-slate-50"
+                className="h-32 lg:h-64 rounded-md border border-slate-200 bg-slate-50"
               />
             ))}
           </div>
         ) : sortedProjects.length === 0 ? (
-          <div className="py-12 border border-slate-200 rounded-lg text-center space-y-3">
+          <div className="py-10 border border-slate-200 rounded-md text-center space-y-3">
             <p className="text-sm text-slate-600">No projects published yet.</p>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => setCurrentTab('admin')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Project</span>
@@ -296,110 +374,183 @@ export const HomeView: React.FC<HomeViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {sortedProjects.map((proj) => (
-              <article
-                key={proj.id}
-                className="rounded-lg border border-slate-200 hover:border-zinc-400 bg-white overflow-hidden flex flex-col justify-between transition-colors group"
-              >
-                <div>
-                  <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
-                    {proj.bannerUrl ? (
-                      <img
-                        src={proj.bannerUrl}
-                        alt={proj.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
-                        <FolderGit2 className="w-9 h-9 text-blue-600" />
-                      </div>
-                    )}
+          <>
+            {/* Mobile Compact Ruled Projects List */}
+            <div className="md:hidden border border-slate-200 rounded-md divide-y divide-slate-200 bg-white">
+              {sortedProjects.map((proj) => (
+                <div key={proj.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-mono text-blue-700">
+                        {proj.category} · {proj.status}
+                      </p>
+                      <h3 className="font-display text-sm font-bold text-zinc-950 mt-0.5">
+                        {proj.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 line-clamp-2 mt-1">
+                        {proj.description}
+                      </p>
+                    </div>
                   </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-4">
+                      {proj.githubUrl && (
+                        <a
+                          href={proj.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 hover:text-blue-700"
+                        >
+                          <Github className="w-3.5 h-3.5" />
+                          <span>Source</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate('projects')}
+                        className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-zinc-950"
+                      >
+                        <span>Details</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
 
-                  <div className="p-5 sm:p-6 space-y-1.5">
-                    <p className="text-xs font-medium text-blue-700">
-                      {proj.category} · {proj.status}
-                    </p>
-                    <h3 className="font-display text-lg font-bold text-zinc-950 group-hover:text-blue-700 transition-colors">
-                      {proj.title}
-                    </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
-                      {proj.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-5 sm:px-6 pb-5 pt-2 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-4">
-                    {proj.githubUrl && (
+                    {proj.downloadUrl ? (
                       <a
-                        href={proj.githubUrl}
+                        href={proj.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 hover:text-blue-700 transition-colors"
+                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold"
                       >
-                        <Github className="w-3.5 h-3.5" />
-                        <span>Source</span>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
                       </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => navigate('projects')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-zinc-950 transition-colors"
-                    >
-                      <span>Details</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
+                    ) : proj.demoUrl ? (
+                      <a
+                        href={proj.demoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-md border border-slate-300 text-zinc-950 text-xs font-semibold"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-blue-700" />
+                        <span>Demo</span>
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* PC / Tablet 2-Column Classic Project Grid */}
+            <div className="hidden md:grid md:grid-cols-2 gap-6">
+              {sortedProjects.map((proj) => (
+                <article
+                  key={proj.id}
+                  className="rounded-md border border-slate-200 hover:border-zinc-950 bg-white overflow-hidden flex flex-col justify-between transition-colors group"
+                >
+                  <div>
+                    <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-950 border-b border-slate-200">
+                      {proj.bannerUrl ? (
+                        <img
+                          src={proj.bannerUrl}
+                          alt={proj.title}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-zinc-950 flex items-center justify-center">
+                          <FolderGit2 className="w-9 h-9 text-blue-600" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-5 sm:p-6 space-y-1.5">
+                      <p className="text-xs font-mono font-medium text-blue-700">
+                        {proj.category} · {proj.status}
+                      </p>
+                      <h3 className="font-display text-lg font-bold text-zinc-950 group-hover:text-blue-700 transition-colors">
+                        {proj.title}
+                      </h3>
+                      <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
+                        {proj.description}
+                      </p>
+                    </div>
                   </div>
 
-                  {proj.downloadUrl ? (
-                    <a
-                      href={proj.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </a>
-                  ) : proj.demoUrl ? (
-                    <a
-                      href={proj.demoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-300 hover:border-zinc-950 text-zinc-950 text-xs font-semibold transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-blue-700" />
-                      <span>Demo</span>
-                    </a>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="px-5 sm:px-6 pb-5 pt-2 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-4">
+                      {proj.githubUrl && (
+                        <a
+                          href={proj.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 hover:text-blue-700 transition-colors"
+                        >
+                          <Github className="w-3.5 h-3.5" />
+                          <span>Source</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate('projects')}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-zinc-950 transition-colors"
+                      >
+                        <span>Details</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {proj.downloadUrl ? (
+                      <a
+                        href={proj.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </a>
+                    ) : proj.demoUrl ? (
+                      <a
+                        href={proj.demoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-300 hover:border-zinc-950 text-zinc-950 text-xs font-semibold transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-blue-700" />
+                        <span>Demo</span>
+                      </a>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </section>
 
       {/* Latest Announcement */}
       {latestAnnouncement && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
-          <div className="border-t border-b border-slate-200 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14">
+          <div className="border-t border-b border-slate-200 py-5 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-mono text-slate-500 tabular-nums">
                 {latestAnnouncement.category} ·{' '}
                 {new Date(latestAnnouncement.createdAt).toLocaleDateString()}
               </p>
-              <h3 className="font-display text-lg font-bold text-zinc-950 truncate">
+              <h3 className="font-display text-base sm:text-lg font-bold text-zinc-950 truncate">
                 {latestAnnouncement.title}
               </h3>
-              <p className="text-sm text-slate-600 line-clamp-1">{latestAnnouncement.excerpt}</p>
+              <p className="text-xs sm:text-sm text-slate-600 line-clamp-1">
+                {latestAnnouncement.excerpt}
+              </p>
             </div>
             <button
               type="button"
               onClick={() => navigate('announcements')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0"
             >
               <span>Read devlogs</span>
               <ChevronRight className="w-4 h-4" />

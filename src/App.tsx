@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
@@ -13,25 +13,66 @@ import { OfflineBanner } from './components/PWAControls';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { DownloadModal } from './components/DownloadModal';
-import { GlobalSearchModal } from './components/GlobalSearchModal';
-import { AuthModal } from './components/AuthModal';
-import { ReportModal } from './components/ReportModal';
-import { CommunityRulesModal } from './components/CommunityRulesModal';
+import { BannerAd728x90 } from './components/BannerAd728x90';
+import { BannerAd320x50 } from './components/BannerAd320x50';
+import { SmartLinkAd } from './components/SmartLinkAd';
+import { NativeBannerAd } from './components/NativeBannerAd';
+import { PopunderAd } from './components/PopunderAd';
 import { HomeView } from './views/HomeView';
-import { ResourcesView } from './views/ResourcesView';
-import { ProjectsView } from './views/ProjectsView';
-import { CommunityView } from './views/CommunityView';
-import { ReelsView } from './views/ReelsView';
-import { ChatView } from './views/ChatView';
-import { SignInView } from './views/SignInView';
-import { AnnouncementsView } from './views/AnnouncementsView';
-import { AboutView } from './views/AboutView';
-import { ContactView } from './views/ContactView';
-import { UserDashboardView } from './views/UserDashboardView';
-import { AdminDashboardView } from './views/AdminDashboardView';
-import { NotFoundView } from './views/NotFoundView';
 import { Resource, ResourceCategory } from './types';
+
+const ResourcesView = lazy(() =>
+  import('./views/ResourcesView').then((m) => ({ default: m.ResourcesView }))
+);
+const ProjectsView = lazy(() =>
+  import('./views/ProjectsView').then((m) => ({ default: m.ProjectsView }))
+);
+const CommunityView = lazy(() =>
+  import('./views/CommunityView').then((m) => ({ default: m.CommunityView }))
+);
+const ReelsView = lazy(() =>
+  import('./views/ReelsView').then((m) => ({ default: m.ReelsView }))
+);
+const ChatView = lazy(() =>
+  import('./views/ChatView').then((m) => ({ default: m.ChatView }))
+);
+const SignInView = lazy(() =>
+  import('./views/SignInView').then((m) => ({ default: m.SignInView }))
+);
+const AnnouncementsView = lazy(() =>
+  import('./views/AnnouncementsView').then((m) => ({ default: m.AnnouncementsView }))
+);
+const AboutView = lazy(() =>
+  import('./views/AboutView').then((m) => ({ default: m.AboutView }))
+);
+const ContactView = lazy(() =>
+  import('./views/ContactView').then((m) => ({ default: m.ContactView }))
+);
+const UserDashboardView = lazy(() =>
+  import('./views/UserDashboardView').then((m) => ({ default: m.UserDashboardView }))
+);
+const AdminDashboardView = lazy(() =>
+  import('./views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView }))
+);
+const NotFoundView = lazy(() =>
+  import('./views/NotFoundView').then((m) => ({ default: m.NotFoundView }))
+);
+
+const DownloadModal = lazy(() =>
+  import('./components/DownloadModal').then((m) => ({ default: m.DownloadModal }))
+);
+const GlobalSearchModal = lazy(() =>
+  import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const ReportModal = lazy(() =>
+  import('./components/ReportModal').then((m) => ({ default: m.ReportModal }))
+);
+const CommunityRulesModal = lazy(() =>
+  import('./components/CommunityRulesModal').then((m) => ({ default: m.CommunityRulesModal }))
+);
 
 export interface NavigateOptions {
   category?: ResourceCategory;
@@ -164,7 +205,7 @@ function readUrlParams() {
 
 function MainApp() {
   const { resources, startOrGetDMThread } = useData();
-  const { user, isAdmin, pendingEmailLinkPrompt } = useAuth();
+  const { user, isAdmin, isVip, loading: authLoading, pendingEmailLinkPrompt } = useAuth();
   const initialParams = readUrlParams();
 
   const [currentTab, setCurrentTabState] = useState<string>(() =>
@@ -398,8 +439,11 @@ function MainApp() {
     setReportState((prev) => ({ ...prev, isOpen: false }));
   };
 
+  const showAds = !authLoading && !isVip && currentTab !== 'signin' && currentTab !== 'admin';
+
   return (
     <div className="min-h-screen bg-white text-zinc-950 flex flex-col selection:bg-blue-700/15 selection:text-blue-900">
+      <PopunderAd enabled={showAds} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold"
@@ -412,7 +456,9 @@ function MainApp() {
         setCurrentTab={setCurrentTab}
         openSearch={() => setIsSearchOpen(true)}
         openAuth={() => setIsAuthOpen(true)}
-        onOpenRules={() => setIsRulesOpen(true)}
+        onOpenRules={() => {
+          if (isAdmin) setIsRulesOpen(true);
+        }}
       />
 
 
@@ -426,114 +472,135 @@ function MainApp() {
           />
         )}
 
-        {currentTab === 'resources' && (
-          <ResourcesView
-            onSelectResource={handleSelectResource}
-            openAuth={() => setIsAuthOpen(true)}
-            initialCategory={resourceCategory}
-            initialSearch={resourceSearch}
-            onFilterChange={(cat, q) => {
-              setResourceCategory(cat);
-              setResourceSearch(q);
-              const nextUrl = buildHref('resources', {
-                category: cat !== 'all' ? cat : undefined,
-                search: q || undefined,
-              });
-              window.history.replaceState(null, '', nextUrl);
-            }}
-            onNavigate={navigateTo}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 min-h-[45vh]">
+              <div className="h-6 w-40 bg-slate-100 rounded mb-6" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="h-44 border border-slate-200 rounded-md bg-slate-50" />
+                <div className="h-44 border border-slate-200 rounded-md bg-slate-50" />
+                <div className="h-44 border border-slate-200 rounded-md bg-slate-50" />
+              </div>
+            </div>
+          }
+        >
+          {currentTab === 'resources' && (
+            <ResourcesView
+              onSelectResource={handleSelectResource}
+              openAuth={() => setIsAuthOpen(true)}
+              initialCategory={resourceCategory}
+              initialSearch={resourceSearch}
+              onFilterChange={(cat, q) => {
+                setResourceCategory(cat);
+                setResourceSearch(q);
+                const nextUrl = buildHref('resources', {
+                  category: cat !== 'all' ? cat : undefined,
+                  search: q || undefined,
+                });
+                window.history.replaceState(null, '', nextUrl);
+              }}
+              onNavigate={navigateTo}
+            />
+          )}
 
-        {currentTab === 'projects' && (
-          <ProjectsView
-            setCurrentTab={setCurrentTab}
-            onNavigate={navigateTo}
-            openAuth={() => setIsAuthOpen(true)}
-          />
-        )}
+          {currentTab === 'projects' && (
+            <ProjectsView
+              setCurrentTab={setCurrentTab}
+              onNavigate={navigateTo}
+              openAuth={() => setIsAuthOpen(true)}
+            />
+          )}
 
-        {currentTab === 'reels' && (
-          <ReelsView
-            openAuth={() => setIsAuthOpen(true)}
-            initialReelId={pendingReelId}
-            onStartDMWithUser={handleStartDMWithUser}
-            onOpenReport={openReport}
-          />
-        )}
+          {currentTab === 'reels' && (
+            <ReelsView
+              openAuth={() => setIsAuthOpen(true)}
+              initialReelId={pendingReelId}
+              onStartDMWithUser={handleStartDMWithUser}
+              onOpenReport={openReport}
+            />
+          )}
 
-        {(currentTab === 'chat' || currentTab === 'dms') && (
-          <ChatView
-            initialMode={currentTab === 'dms' ? 'dms' : 'chat'}
-            initialDmThreadId={activeDmThreadId}
-            openAuth={() => setIsAuthOpen(true)}
-            onOpenReport={openReport}
-            onModeChange={(nextMode) => {
-              const targetTab = nextMode === 'dms' ? 'dms' : 'chat';
-              if (currentTab !== targetTab) {
-                navigateTo(targetTab);
-              }
-            }}
-          />
-        )}
+          {(currentTab === 'chat' || currentTab === 'dms') && (
+            <ChatView
+              initialMode={currentTab === 'dms' ? 'dms' : 'chat'}
+              initialDmThreadId={activeDmThreadId}
+              openAuth={() => setIsAuthOpen(true)}
+              onOpenReport={openReport}
+              onModeChange={(nextMode) => {
+                const targetTab = nextMode === 'dms' ? 'dms' : 'chat';
+                if (currentTab !== targetTab) {
+                  navigateTo(targetTab);
+                }
+              }}
+            />
+          )}
 
-        {currentTab === 'community' && (
-          <CommunityView
-            openAuth={() => setIsAuthOpen(true)}
-            onOpenReport={openReport}
-            onOpenRules={() => setIsRulesOpen(true)}
-            selectedThreadId={communityThreadId}
-            onThreadChange={handleThreadChange}
-            onNavigate={navigateTo}
-          />
-        )}
+          {currentTab === 'community' && (
+            <CommunityView
+              openAuth={() => setIsAuthOpen(true)}
+              onOpenReport={openReport}
+              onOpenRules={isAdmin ? () => setIsRulesOpen(true) : () => {}}
+              selectedThreadId={communityThreadId}
+              onThreadChange={handleThreadChange}
+              onNavigate={navigateTo}
+            />
+          )}
 
-        {currentTab === 'announcements' && <AnnouncementsView onNavigate={navigateTo} />}
+          {currentTab === 'announcements' && <AnnouncementsView onNavigate={navigateTo} />}
 
-        {currentTab === 'about' && (
-          <AboutView onNavigate={navigateTo} onOpenRules={() => setIsRulesOpen(true)} />
-        )}
+          {currentTab === 'about' && (
+            <AboutView onNavigate={navigateTo} onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined} />
+          )}
 
-        {currentTab === 'contact' && (
-          <ContactView onNavigate={navigateTo} onOpenRules={() => setIsRulesOpen(true)} />
-        )}
+          {currentTab === 'contact' && (
+            <ContactView onNavigate={navigateTo} onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined} />
+          )}
 
-        {currentTab === 'dashboard' && (
-          <UserDashboardView
-            onSelectResource={handleSelectResource}
-            setCurrentTab={setCurrentTab}
-            onNavigate={navigateTo}
-            openAuth={() => setIsAuthOpen(true)}
-          />
-        )}
+          {currentTab === 'dashboard' && (
+            <UserDashboardView
+              onSelectResource={handleSelectResource}
+              setCurrentTab={setCurrentTab}
+              onNavigate={navigateTo}
+              openAuth={() => setIsAuthOpen(true)}
+            />
+          )}
 
-        {currentTab === 'admin' && (
-          <AdminDashboardView
-            openAuth={() => setIsAuthOpen(true)}
-            setCurrentTab={setCurrentTab}
-          />
-        )}
+          {currentTab === 'admin' && (
+            <AdminDashboardView
+              openAuth={() => setIsAuthOpen(true)}
+              setCurrentTab={setCurrentTab}
+            />
+          )}
 
-        {currentTab === 'signin' && (
-          <SignInView
-            onNavigate={navigateTo}
-            onOpenRules={() => setIsRulesOpen(true)}
-          />
-        )}
+          {currentTab === 'signin' && (
+            <SignInView
+              onNavigate={navigateTo}
+            />
+          )}
 
-        {currentTab === '404' && (
-          <NotFoundView
-            onNavigate={navigateTo}
-            onGoHome={() => setCurrentTab('home')}
-            onGoResources={() => setCurrentTab('resources')}
-          />
+          {currentTab === '404' && (
+            <NotFoundView
+              onNavigate={navigateTo}
+              onGoHome={() => setCurrentTab('home')}
+              onGoResources={() => setCurrentTab('resources')}
+            />
+          )}
+        </Suspense>
+
+        {showAds && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 space-y-3">
+            <NativeBannerAd />
+            <SmartLinkAd />
+            <BannerAd320x50 />
+            <BannerAd728x90 />
+          </div>
         )}
       </main>
 
       <Footer
         setCurrentTab={setCurrentTab}
         onNavigate={navigateTo}
-        onOpenRules={() => setIsRulesOpen(true)}
+        onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined}
       />
 
       <MobileBottomNav currentTab={currentTab} setCurrentTab={setCurrentTab} />
@@ -541,7 +608,7 @@ function MainApp() {
       {showScrollTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 p-2.5 rounded-md bg-white hover:bg-zinc-950 text-zinc-800 hover:text-white border border-slate-200 hover:border-zinc-950 shadow-sm transition-colors"
+          className="fixed bottom-16 lg:bottom-6 right-4 sm:right-6 z-40 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-white hover:bg-zinc-950 text-zinc-900 hover:text-white border border-slate-300 hover:border-zinc-950 transition-colors"
           aria-label="Scroll to top"
           title="Back to top"
         >
@@ -551,41 +618,52 @@ function MainApp() {
 
       <OfflineBanner />
 
-      <DownloadModal
-        resource={selectedResource}
-        onClose={handleCloseResourceModal}
-        onOpenReport={(id, title, type = 'resource') => openReport(id, title, type)}
-        openAuth={() => setIsAuthOpen(true)}
-        onNavigate={navigateTo}
-      />
+      <Suspense fallback={null}>
+        {selectedResource && (
+          <DownloadModal
+            resource={selectedResource}
+            onClose={handleCloseResourceModal}
+            onOpenReport={(id, title, type = 'resource') => openReport(id, title, type)}
+            openAuth={() => setIsAuthOpen(true)}
+            onNavigate={navigateTo}
+          />
+        )}
 
-      <GlobalSearchModal
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onSelectResource={handleSelectResource}
-        onNavigateTab={navigateTo}
-      />
+        {isSearchOpen && (
+          <GlobalSearchModal
+            isOpen={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+            onSelectResource={handleSelectResource}
+            onNavigateTab={navigateTo}
+          />
+        )}
 
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        onOpenRules={() => setIsRulesOpen(true)}
-        onOpenFullPage={() => navigateTo('signin')}
-      />
+        {isAuthOpen && (
+          <AuthModal
+            isOpen={isAuthOpen}
+            onClose={() => setIsAuthOpen(false)}
+            onOpenFullPage={() => navigateTo('signin')}
+          />
+        )}
 
-      <CommunityRulesModal
-        isOpen={isRulesOpen}
-        onClose={() => setIsRulesOpen(false)}
-      />
+        {isRulesOpen && isAdmin && (
+          <CommunityRulesModal
+            isOpen={isRulesOpen}
+            onClose={() => setIsRulesOpen(false)}
+          />
+        )}
 
-      <ReportModal
-        isOpen={reportState.isOpen}
-        onClose={closeReport}
-        targetId={reportState.targetId}
-        targetTitle={reportState.targetTitle}
-        targetType={reportState.targetType}
-        openAuth={() => setIsAuthOpen(true)}
-      />
+        {reportState.isOpen && (
+          <ReportModal
+            isOpen={reportState.isOpen}
+            onClose={closeReport}
+            targetId={reportState.targetId}
+            targetTitle={reportState.targetTitle}
+            targetType={reportState.targetType}
+            openAuth={() => setIsAuthOpen(true)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

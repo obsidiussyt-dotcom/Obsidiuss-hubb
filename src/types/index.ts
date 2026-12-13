@@ -82,7 +82,7 @@ export interface Discussion {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Admin' | 'Creator' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Admin' | 'Creator' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   likesCount: number;
   repliesCount: number;
   tags: string[];
@@ -98,7 +98,7 @@ export interface Comment {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Admin' | 'Creator' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Admin' | 'Creator' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   content: string;
   likesCount: number;
   createdAt: string;
@@ -126,7 +126,7 @@ export interface UserProfile {
   displayName: string;
   email: string;
   photoURL?: string;
-  role: 'Creator' | 'Admin' | 'VIP' | 'Moderator' | 'Member';
+  role: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   bio?: string;
   discordHandle?: string;
   youtubeHandle?: string;
@@ -141,7 +141,7 @@ export interface PublicProfile {
   uid: string;
   displayName: string;
   photoURL?: string;
-  role: 'Creator' | 'Admin' | 'VIP' | 'Moderator' | 'Member';
+  role: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   bio?: string;
   discordHandle?: string;
   youtubeHandle?: string;
@@ -156,7 +156,7 @@ export interface ChatMessage {
   senderId: string;
   senderName: string;
   senderAvatar?: string;
-  senderRole: 'Creator' | 'Admin' | 'VIP' | 'Moderator' | 'Member';
+  senderRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   content: string;
   replyToId?: string;
   replyToPreview?: string;
@@ -194,7 +194,7 @@ export interface Reel {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Creator' | 'Admin' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   likesCount: number;
   commentsCount: number;
   viewsCount: number;
@@ -209,7 +209,7 @@ export interface ReelComment {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Creator' | 'Admin' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   content: string;
   createdAt: string;
 }
@@ -240,4 +240,37 @@ export interface ModerationReport {
 export interface SiteAnalytics {
   totalVisits: number;
   updatedAt?: string;
+}
+
+export interface AdminRecord {
+  uid: string;
+  email: string;
+  role: 'Creator' | 'Admin';
+  active?: boolean;
+  addedBy?: string;
+  addedAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  actorId: string;
+  actorEmail: string;
+  actorName?: string;
+  action: string;
+  targetType:
+    | 'resource'
+    | 'project'
+    | 'announcement'
+    | 'category'
+    | 'user'
+    | 'admin'
+    | 'moderation'
+    | 'feedback'
+    | 'reel'
+    | 'chat'
+    | 'security';
+  targetId?: string;
+  details?: string;
+  createdAt: string;
 }

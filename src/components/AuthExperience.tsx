@@ -7,7 +7,6 @@ import {
   EyeOff,
   ArrowRight,
   CheckCircle2,
-  BookOpen,
   ShieldCheck,
   AlertCircle,
   HelpCircle,
@@ -18,10 +17,10 @@ import {
 } from 'lucide-react';
 import { useAuth, readStoredSignInEmail } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { RobotCheck } from './RobotCheck';
 
 interface AuthExperienceProps {
   onSuccess?: () => void;
-  onOpenRules?: () => void;
   compact?: boolean;
 }
 
@@ -124,7 +123,6 @@ function mapFirebaseAuthError(err: any): AuthErrorInfo {
 
 export const AuthExperience: React.FC<AuthExperienceProps> = ({
   onSuccess,
-  onOpenRules,
   compact = false,
 }) => {
   const {
@@ -154,6 +152,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
   // Real Firebase Email Link OTP dispatch state
   const [otpLinkSentTo, setOtpLinkSentTo] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState<number>(0);
+  const [robotVerified, setRobotVerified] = useState(false);
+  const [robotHighlighted, setRobotHighlighted] = useState(false);
 
   useEffect(() => {
     if (pendingEmailLinkPrompt && !confirmLinkEmail) {
@@ -188,9 +188,19 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     }
   };
 
+  const requireRobotVerification = () => {
+    if (robotVerified) return true;
+    setRobotHighlighted(true);
+    setErrorDetails({
+      message: 'Please complete the "I am not a robot" verification first.',
+    });
+    return false;
+  };
+
   const handleGoogle = async () => {
     setErrorDetails(null);
     setInfoMsg(null);
+    if (!requireRobotVerification()) return;
     setSubmitting(true);
     try {
       await signInWithGoogle();
@@ -224,6 +234,8 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
     e.preventDefault();
     setErrorDetails(null);
     setInfoMsg(null);
+
+    if (!requireRobotVerification()) return;
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
@@ -585,12 +597,6 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           </div>
         )}
 
-        {mode === 'otp-link' && (
-          <p className="text-xs text-slate-500 leading-relaxed">
-            A one-tap sign-in link will be sent to your inbox or spam folder. No password required.
-          </p>
-        )}
-
         {/* Error message card */}
         {errorDetails && (
           <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2 animate-fade-up">
@@ -630,6 +636,19 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           </div>
         )}
 
+        {/* Human Security Check */}
+        <RobotCheck
+          verified={robotVerified}
+          highlighted={robotHighlighted}
+          onVerifiedChange={(val) => {
+            setRobotVerified(val);
+            if (val) {
+              setRobotHighlighted(false);
+              setErrorDetails(null);
+            }
+          }}
+        />
+
         {/* Submit Button */}
         <button
           type="submit"
@@ -640,12 +659,12 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
             {submitting
               ? 'Sending...'
               : mode === 'otp-link'
-              ? 'Send One-Time Sign-In Link'
+              ? 'Send Sign-In Link'
               : mode === 'signin'
               ? 'Sign In'
               : mode === 'signup'
               ? 'Create Account'
-              : 'Send Password Reset Link'}
+              : 'Send Reset Link'}
           </span>
           <ArrowRight className="w-4 h-4" />
         </button>
@@ -663,20 +682,6 @@ export const AuthExperience: React.FC<AuthExperienceProps> = ({
           </button>
         )}
       </form>
-
-      {/* Community Rules Link */}
-      {onOpenRules && (
-        <div className="pt-3 text-center border-t border-slate-100 flex items-center justify-center">
-          <button
-            type="button"
-            onClick={onOpenRules}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-blue-700 font-medium transition-colors"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-blue-700" />
-            <span>Community Rules &amp; Code of Conduct</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 };

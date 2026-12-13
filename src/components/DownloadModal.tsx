@@ -25,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { UserAvatar } from './UserAvatar';
 import type { NavigateOptions } from '../App';
 import { buildHref } from '../App';
+import { SmartLinkAd } from './SmartLinkAd';
 
 interface DownloadModalProps {
   resource: Resource | null;
@@ -45,7 +46,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
   openAuth,
   onNavigate,
 }) => {
-  const { profile, user, isAdmin, toggleBookmark, recordDownload } = useAuth();
+  const { profile, user, isAdmin, isVip, toggleBookmark, recordDownload } = useAuth();
   const { resources, incrementDownload, getResourceRatings, rateResource, deleteResourceRating } = useData();
   const { showToast } = useToast();
 
@@ -409,6 +410,13 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 </div>
+              )}
+
+              {!isVip && (
+                <SmartLinkAd
+                  label="Sponsored Partner Offer"
+                  description="Support free releases on OBSIDIUSS HUB."
+                />
               )}
             </div>
           )}

@@ -15,18 +15,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     { id: 'resources', label: 'Apps', icon: Download },
     { id: 'reels', label: 'Reels', icon: Film },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
-    { id: 'dashboard', label: 'Profile', icon: User },
+    { id: 'dashboard', label: 'Account', icon: User },
   ];
 
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-white border-t border-slate-200 grid grid-cols-5 items-center px-1"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-12 pb-[env(safe-area-inset-bottom)] bg-white border-t border-slate-200 grid grid-cols-5 items-center"
     >
       {items.map((item) => {
         const Icon = item.icon;
         const active =
-          currentTab === item.id || (item.id === 'chat' && currentTab === 'dms');
+          currentTab === item.id ||
+          (item.id === 'chat' && currentTab === 'dms') ||
+          (item.id === 'dashboard' && currentTab === 'signin');
         return (
           <button
             key={item.id}
@@ -35,12 +37,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               setCurrentTab(item.id);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-md transition-colors ${
-              active ? 'text-blue-700 font-semibold' : 'text-slate-500 hover:text-zinc-950'
+            aria-current={active ? 'page' : undefined}
+            className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              active ? 'text-blue-700 font-semibold' : 'text-slate-600 hover:text-zinc-950'
             }`}
           >
-            <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-            <span className="text-xs whitespace-nowrap">
+            {active && (
+              <span className="absolute top-0 inset-x-3 h-[2px] bg-blue-700" />
+            )}
+            <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.1 : 1.75} />
+            <span className="text-[11px] leading-none whitespace-nowrap">
               {item.label}
             </span>
           </button>

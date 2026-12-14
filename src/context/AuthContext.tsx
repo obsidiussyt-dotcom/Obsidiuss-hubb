@@ -19,7 +19,7 @@ import {
   onAuthStateChanged,
   updateProfile as firebaseUpdateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { auth, authReadyPromise, db, handleFirestoreError, OperationType } from '../firebase';
 import { UserProfile, PublicProfile, DownloadActivityItem } from '../types';
 
@@ -300,7 +300,31 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
 
             const userDocRef = doc(db, 'users', currentUser.uid);
-            const userDoc = await getDoc(userDocRef);
+            let userDoc = await getDoc(userDocRef);
+
+            if (!userDoc.exists() && currentUser.email) {
+              try {
+                const q = query(
+                  collection(db, 'users'),
+                  where('email', '==', currentUser.email.toLowerCase()),
+                  limit(1)
+                );
+                const existingSnap = await getDocs(q);
+                if (!existingSnap.empty) {
+                  const existingData = existingSnap.docs[0].data() as UserProfile;
+                  const migratedProfile: UserProfile = {
+                    ...existingData,
+                    uid: currentUser.uid,
+                    photoURL: currentUser.photoURL || existingData.photoURL || '',
+                    updatedAt: new Date().toISOString(),
+                  };
+                  await setDoc(userDocRef, migratedProfile);
+                  userDoc = await getDoc(userDocRef);
+                }
+              } catch (migrateErr) {
+                console.warn('Profile email migration warning:', migrateErr);
+              }
+            }
 
             if (userDoc.exists()) {
               const data = userDoc.data() as UserProfile;

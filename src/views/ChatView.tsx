@@ -44,6 +44,75 @@ const CHANNELS: { id: ChatChannelId; label: string; topic: string }[] = [
   { id: 'help-desk', label: 'help-desk', topic: 'Quick installation troubleshooting and setup support' },
 ];
 
+function renderFormattedMessageContent(text: string, isMine: boolean) {
+  const lines = text.split('\n');
+  let inCodeBlock = false;
+  let codeBlockBuffer: string[] = [];
+  const elements: React.ReactNode[] = [];
+
+  lines.forEach((line, idx) => {
+    if (line.trim().startsWith('```')) {
+      if (inCodeBlock) {
+        elements.push(
+          <pre key={`code-${idx}`} className={`my-2 p-2.5 rounded text-xs font-mono overflow-x-auto ${isMine ? 'bg-blue-900/60 text-blue-50' : 'bg-slate-900 text-slate-100'}`}>
+            <code>{codeBlockBuffer.join('\n')}</code>
+          </pre>
+        );
+        codeBlockBuffer = [];
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+      }
+      return;
+    }
+
+    if (inCodeBlock) {
+      codeBlockBuffer.push(line);
+      return;
+    }
+
+    const urlMatch = line.trim().match(/^(https?:\/\/[^\s]+|\bdata:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+)$/);
+    if (urlMatch) {
+      const url = urlMatch[1];
+      if (/\.(png|jpg|jpeg|webp|gif)(\?.*)?$/i.test(url) || url.startsWith('data:image/')) {
+        elements.push(
+          <div key={`img-${idx}`} className="my-2 max-w-xs sm:max-w-sm rounded overflow-hidden border border-slate-200/50">
+            <img src={url} alt="User upload preview" className="w-full h-auto object-cover max-h-60" referrerPolicy="no-referrer" />
+          </div>
+        );
+        return;
+      }
+    }
+
+    const parts = line.split(/(`[^`]+`)/g);
+    elements.push(
+      <div key={`line-${idx}`} className="min-h-[1.25rem]">
+        {parts.map((part, pIdx) => {
+          if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+            const codeText = part.slice(1, -1);
+            return (
+              <code key={`inline-${pIdx}`} className={`px-1.5 py-0.5 rounded text-xs font-mono ${isMine ? 'bg-blue-900/50 text-blue-100' : 'bg-slate-100 text-blue-700'}`}>
+                {codeText}
+              </code>
+            );
+          }
+          return <span key={`text-${pIdx}`}>{part}</span>;
+        })}
+      </div>
+    );
+  });
+
+  if (inCodeBlock && codeBlockBuffer.length > 0) {
+    elements.push(
+      <pre key="code-end" className={`my-2 p-2.5 rounded text-xs font-mono overflow-x-auto ${isMine ? 'bg-blue-900/60 text-blue-50' : 'bg-slate-900 text-slate-100'}`}>
+        <code>{codeBlockBuffer.join('\n')}</code>
+      </pre>
+    );
+  }
+
+  return <div className="space-y-0.5">{elements}</div>;
+}
+
 export const ChatView: React.FC<ChatViewProps> = ({
   initialMode = 'chat',
   initialDmThreadId = null,
@@ -552,9 +621,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           </div>
                         )}
 
-                        <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap break-words mt-1">
-                          {msg.content}
-                        </p>
+                        <div className="text-xs sm:text-sm text-slate-800 leading-relaxed mt-1">
+                          {renderFormattedMessageContent(msg.content, false)}
+                        </div>
                       </div>
 
                       <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-1 transition-opacity shrink-0">
@@ -670,7 +739,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           : 'bg-white border border-slate-200 text-zinc-900'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                      <div className="whitespace-pre-wrap break-words">
+                        {renderFormattedMessageContent(msg.content, isMine)}
+                      </div>
                       {(isMine || isAdmin) && (
                         <button
                           type="button"

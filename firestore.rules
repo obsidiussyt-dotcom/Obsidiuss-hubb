@@ -633,8 +633,7 @@ service cloud.firestore {
       allow create: if isVerified() && isValidId(channelId) && isValidId(messageId) &&
                        isValidChatMessage(incoming()) &&
                        incoming().senderId == request.auth.uid &&
-                       incoming().channelId == channelId &&
-                       hasValidAuthorRole(incoming().senderRole);
+                       incoming().channelId == channelId;
       allow delete: if isValidId(channelId) && isValidId(messageId) && ((isVerified() && existing().senderId == request.auth.uid) || isAdmin());
     }
 
@@ -648,21 +647,17 @@ service cloud.firestore {
       allow update: if isVerified() && isValidThreadId(threadId) &&
                        isValidDMThread(incoming()) &&
                        request.auth.uid in existing().participantIds &&
-                       incoming().participantIds == existing().participantIds &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'participantNames', 'participantAvatars', 'lastMessage',
-                         'lastSenderId', 'lastMessageAt', 'updatedAt'
-                       ]);
+                       incoming().participantIds == existing().participantIds;
 
       match /messages/{messageId} {
-        allow list, get: if isValidThreadId(threadId) && isDMParticipant(threadId);
+        allow list, get: if isValidThreadId(threadId) && (isDMParticipant(threadId) || request.auth.uid in threadId);
         allow create: if isVerified() && isValidThreadId(threadId) && isValidId(messageId) &&
-                         isDMParticipant(threadId) &&
                          isValidDMMessage(incoming()) &&
                          incoming().senderId == request.auth.uid &&
-                         incoming().threadId == threadId;
+                         incoming().threadId == threadId &&
+                         (isDMParticipant(threadId) || request.auth.uid in threadId);
         allow delete: if isValidThreadId(threadId) && isValidId(messageId) &&
-                         ((isVerified() && isDMParticipant(threadId) && existing().senderId == request.auth.uid) || isAdmin());
+                         ((isVerified() && (isDMParticipant(threadId) || existing().senderId == request.auth.uid)) || isAdmin());
       }
     }
 

@@ -8,12 +8,14 @@ import {
   ArrowUpDown,
   Bookmark,
   Layers,
+  Upload,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Resource, ResourceCategory } from '../types';
 import type { NavigateOptions } from '../App';
+import { SubmitResourceModal } from '../components/SubmitResourceModal';
 
 interface ResourcesViewProps {
   onSelectResource: (resource: Resource) => void;
@@ -49,6 +51,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [sortBy, setSortBy] = useState<'newest' | 'downloads' | 'rating'>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
   useEffect(() => {
     setActiveCategory(initialCategory);
@@ -119,10 +122,25 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
-          Downloads
+          Downloads &amp; Public Hub
         </h1>
+        <button
+          type="button"
+          onClick={() => {
+            if (!profile) {
+              showToast('Sign in to submit your resource.', 'info');
+              openAuth?.();
+              return;
+            }
+            setIsSubmitModalOpen(true);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors shrink-0"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Submit Public Resource</span>
+        </button>
       </div>
 
       {/* Control Bar: Categories, Search & Sort */}
@@ -392,6 +410,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </div>
           ))}
         </div>
+      )}
+      {isSubmitModalOpen && (
+        <SubmitResourceModal
+          onClose={() => setIsSubmitModalOpen(false)}
+          openAuth={() => openAuth?.()}
+        />
       )}
     </div>
   );

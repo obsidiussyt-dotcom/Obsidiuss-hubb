@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { Resource, ResourceCategory } from '../types';
+import { Resource } from '../types';
 import type { NavigateOptions } from '../App';
 
 interface HomeViewProps {
@@ -66,33 +66,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
     { id: 'dev-tools', label: 'Dev Tools' },
   ];
 
-  const quickIndexCategories: { label: string; category: ResourceCategory }[] = [
-    { label: 'Minecraft', category: 'minecraft' },
-    { label: 'Android', category: 'android' },
-    { label: 'PC Software', category: 'pc-software' },
-    { label: 'Source Code', category: 'source-code' },
-  ];
-
   return (
     <div className="bg-white pb-12 sm:pb-16">
       {/* Ultra-Classic Editorial Hero */}
-      <section className="border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 lg:py-16">
+      <section className="border-b border-slate-200 bg-gradient-to-b from-slate-50/50 to-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className={spotlightResource ? 'lg:col-span-7 space-y-5' : 'lg:col-span-9 space-y-5'}>
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.08] [text-wrap:balance]">
-                Software, Builds &amp; Open Source by Obsidiuss.
+            <div className={spotlightResource ? 'lg:col-span-7 space-y-6' : 'lg:col-span-9 space-y-6'}>
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-800 text-xs font-mono font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-700" />
+                <span>OFFICIAL RELEASE HUB · OBSIDIUSS</span>
+              </div>
+
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.1] [text-wrap:balance]">
+                High-Performance Software, Client Builds &amp; Tools.
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 max-w-xl leading-relaxed">
-                Verified downloads, native utilities, and public source repositories.
+                Curated software distributions, verified game client optimizations, and open-source development packages by Obsidiuss. Clean, standalone, and tested.
               </p>
 
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => navigate('resources')}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shadow-sm"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   <span>Browse Downloads</span>
@@ -101,26 +99,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => navigate('projects')}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  <span>Projects</span>
+                  <span>Explore Projects</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
 
-              {/* Quick Archive Index */}
-              <div className="pt-3 border-t border-slate-200 flex items-center gap-4 overflow-x-auto no-scrollbar">
-                <span className="text-xs font-mono text-slate-500 shrink-0">Index:</span>
-                {quickIndexCategories.map((item) => (
-                  <button
-                    key={item.category}
-                    type="button"
-                    onClick={() => navigate('resources', { category: item.category })}
-                    className="min-h-[36px] text-xs font-medium text-zinc-800 hover:text-blue-700 whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              {/* Clean Metric Indicators */}
+              <div className="pt-2 flex flex-wrap items-center gap-5 sm:gap-7 text-xs text-slate-500 font-mono">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="text-zinc-900 font-semibold">{resources.length} Verified Releases</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-600" />
+                  <span className="text-zinc-900 font-semibold">{projects.length} Active Projects</span>
+                </div>
+                <div className="text-slate-400 hidden sm:block">
+                  Direct links · Verified builds
+                </div>
               </div>
             </div>
 

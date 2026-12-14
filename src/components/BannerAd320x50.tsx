@@ -14,6 +14,7 @@ export const BannerAd320x50: React.FC<{ className?: string }> = ({
 
     container.innerHTML = '';
 
+    // Set atOptions on window
     (window as Window & { atOptions?: Record<string, unknown> }).atOptions = {
       key: '55c33d2960a70ec7e9fe4665a963f7d7',
       format: 'iframe',

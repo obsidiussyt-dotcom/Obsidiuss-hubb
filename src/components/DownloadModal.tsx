@@ -15,8 +15,14 @@ import {
   Layers,
   Trash2,
   Shield,
+  ShieldCheck,
+  ShieldAlert,
   MessageSquare,
   Lock,
+  Copy,
+  Check,
+  FileCheck2,
+  Upload,
 } from 'lucide-react';
 import { Resource, ResourceRating } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +32,7 @@ import { UserAvatar } from './UserAvatar';
 import type { NavigateOptions } from '../App';
 import { buildHref } from '../App';
 import { SmartLinkAd } from './SmartLinkAd';
+import { computeFileHashes } from '../utils/hashUtils';
 
 interface DownloadModalProps {
   resource: Resource | null;
@@ -58,12 +65,22 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
   const [submittingRating, setSubmittingRating] = useState(false);
   const [confirmDeleteReviewId, setConfirmDeleteReviewId] = useState<string | null>(null);
   const [deletingReview, setDeletingReview] = useState(false);
+  const [copiedChecksum, setCopiedChecksum] = useState<'sha256' | 'md5' | 'local-sha256' | 'local-md5' | null>(null);
+  const [verifyingLocal, setVerifyingLocal] = useState(false);
+  const [localVerification, setLocalVerification] = useState<{
+    fileName: string;
+    sha256: string;
+    md5: string;
+  } | null>(null);
+  const verifyFileRef = React.useRef<HTMLInputElement | null>(null);
 
   const liveResource = resource
     ? resources.find((r) => r.id === resource.id) || resource
     : null;
 
   useEffect(() => {
+    setLocalVerification(null);
+    setCopiedChecksum(null);
     if (!liveResource) {
       setRatings([]);
       setUserStars(5);
@@ -180,6 +197,46 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
       showToast('Could not delete review.', 'error');
     } finally {
       setDeletingReview(false);
+    }
+  };
+
+  const handleCopyChecksum = async (
+    key: 'sha256' | 'md5' | 'local-sha256' | 'local-md5',
+    value: string
+  ) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedChecksum(key);
+      showToast('Verification hash copied to clipboard.', 'success');
+      window.setTimeout(() => setCopiedChecksum(null), 1600);
+    } catch {
+      showToast('Failed to copy hash.', 'error');
+    }
+  };
+
+  const handleVerifyDownloadedFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setVerifyingLocal(true);
+    try {
+      const { sha256, md5 } = await computeFileHashes(file);
+      setLocalVerification({ fileName: file.name, sha256, md5 });
+      if (liveResource?.sha256 || liveResource?.md5) {
+        const shaMatch = !liveResource.sha256 || liveResource.sha256.toLowerCase() === sha256;
+        const md5Match = !liveResource.md5 || liveResource.md5.toLowerCase() === md5;
+        if (shaMatch && md5Match) {
+          showToast('File integrity verified! Hashes match official release.', 'success');
+        } else {
+          showToast('Hash mismatch detected! File differs from published checksum.', 'error');
+        }
+      } else {
+        showToast('Computed SHA-256 and MD5 checksums for your local file.', 'success');
+      }
+    } catch {
+      showToast('Unable to hash selected file.', 'error');
+    } finally {
+      setVerifyingLocal(false);
     }
   };
 
@@ -411,6 +468,221 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                   </button>
                 </div>
               )}
+
+              {/* SHA-256 & MD5 File Integrity Verification */}
+              <div className="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileCheck2 className="w-4 h-4 text-blue-700 shrink-0" />
+                    <div>
+                      <h4 className="text-xs font-bold text-zinc-950">
+                        File Integrity Verification (SHA-256 &amp; MD5)
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Compare official release hashes or verify your downloaded file locally.
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <input
+                      ref={verifyFileRef}
+                      type="file"
+                      onChange={handleVerifyDownloadedFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyingLocal}
+                      onClick={() => verifyFileRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-zinc-900 transition-colors disabled:opacity-50"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{verifyingLocal ? 'Hashing...' : 'Verify Local File'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {(liveResource.sha256 || liveResource.md5) ? (
+                  <div className="space-y-2 text-xs">
+                    {liveResource.sha256 && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-slate-200 bg-white">
+                        <div className="min-w-0">
+                          <span className="font-mono text-[11px] font-semibold text-slate-500 block">
+                            Official SHA-256
+                          </span>
+                          <span className="font-mono text-xs text-zinc-950 break-all">
+                            {liveResource.sha256}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={`https://www.virustotal.com/gui/file/${liveResource.sha256}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-blue-700"
+                            title="Check SHA-256 on VirusTotal"
+                          >
+                            VT
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyChecksum('sha256', liveResource.sha256!)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-zinc-900 font-semibold"
+                          >
+                            {copiedChecksum === 'sha256' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-700" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedChecksum === 'sha256' ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {liveResource.md5 && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-slate-200 bg-white">
+                        <div className="min-w-0">
+                          <span className="font-mono text-[11px] font-semibold text-slate-500 block">
+                            Official MD5
+                          </span>
+                          <span className="font-mono text-xs text-zinc-950 break-all">
+                            {liveResource.md5}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyChecksum('md5', liveResource.md5!)}
+                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-zinc-900 font-semibold"
+                        >
+                          {copiedChecksum === 'md5' ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedChecksum === 'md5' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600">
+                    Publisher has not attached checksum codes yet. Use <span className="font-semibold">Verify Local File</span> after downloading to compute the file&apos;s SHA-256 and MD5 hashes locally.
+                  </p>
+                )}
+
+                {localVerification && (() => {
+                  const hasOfficial = Boolean(liveResource.sha256 || liveResource.md5);
+                  const shaOk =
+                    !liveResource.sha256 ||
+                    liveResource.sha256.toLowerCase() === localVerification.sha256;
+                  const md5Ok =
+                    !liveResource.md5 ||
+                    liveResource.md5.toLowerCase() === localVerification.md5;
+                  const allMatch = shaOk && md5Ok;
+
+                  return (
+                    <div
+                      className={`rounded-md border p-3 space-y-2 text-xs ${
+                        !hasOfficial
+                          ? 'bg-white border-slate-200 text-zinc-900'
+                          : allMatch
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                            : 'bg-rose-50 border-rose-200 text-rose-950'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {hasOfficial ? (
+                            allMatch ? (
+                              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                            ) : (
+                              <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                            )
+                          ) : (
+                            <FileCheck2 className="w-4 h-4 text-blue-700 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {hasOfficial
+                              ? allMatch
+                                ? `Verified Integrity Match — ${localVerification.fileName}`
+                                : `Checksum Mismatch — ${localVerification.fileName}`
+                              : `Computed Checksums — ${localVerification.fileName}`}
+                          </span>
+                        </div>
+                        <a
+                          href={`https://www.virustotal.com/gui/file/${localVerification.sha256}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 underline font-semibold text-blue-700"
+                        >
+                          VirusTotal
+                        </a>
+                      </div>
+
+                      <div className="space-y-1 font-mono text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="break-all">SHA-256: {localVerification.sha256}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyChecksum('local-sha256', localVerification.sha256)
+                            }
+                            className="shrink-0 underline font-sans font-semibold"
+                          >
+                            {copiedChecksum === 'local-sha256' ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="break-all">MD5: {localVerification.md5}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyChecksum('local-md5', localVerification.md5)
+                            }
+                            className="shrink-0 underline font-sans font-semibold"
+                          >
+                            {copiedChecksum === 'local-md5' ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                  <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold">Verify Before Execution</p>
+                    <p className="text-amber-900/90 leading-relaxed">
+                      Scan downloaded packages on{' '}
+                      <a
+                        href="https://www.virustotal.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline text-blue-700 hover:text-blue-800"
+                      >
+                        VirusTotal
+                      </a>{' '}
+                      or inspect them locally with the Obsidiuss Hub Scanner before running.
+                    </p>
+                  </div>
+                </div>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onNavigate('scanner');
+                    }}
+                    className="px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-amber-300 text-xs font-semibold text-zinc-950 transition-colors shrink-0"
+                  >
+                    Open Hub Scanner
+                  </button>
+                )}
+              </div>
 
               {!isVip && (
                 <SmartLinkAd

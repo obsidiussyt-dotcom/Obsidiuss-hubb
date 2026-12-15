@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo, ReactNode } from 'react';
 import {
   collection,
   doc,
@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { db, storage, handleFirestoreError, OperationType } from '../firebase';
+import { normalizeOptionalHexHash } from '../utils/hashUtils';
 import {
   Resource,
   ResourceRating,
@@ -101,13 +102,21 @@ interface DataContextType {
   deleteComment: (discussionId: string, commentId: string) => Promise<void>;
 
   // Live Chat Channels
-  subscribeChannelMessages: (channelId: ChatChannelId, callback: (messages: ChatMessage[]) => void) => () => void;
+  subscribeChannelMessages: (
+    channelId: ChatChannelId,
+    callback: (messages: ChatMessage[]) => void,
+    onError?: (err: Error) => void
+  ) => () => void;
   sendChannelMessage: (channelId: ChatChannelId, content: string, replyTo?: { id: string; preview: string }) => Promise<void>;
   deleteChannelMessage: (channelId: ChatChannelId, messageId: string) => Promise<void>;
 
   // Direct Messages (DMs)
   startOrGetDMThread: (target: { uid: string; displayName: string; photoURL?: string }) => Promise<string>;
-  subscribeDMMessages: (threadId: string, callback: (messages: DMMessage[]) => void) => () => void;
+  subscribeDMMessages: (
+    threadId: string,
+    callback: (messages: DMMessage[]) => void,
+    onError?: (err: Error) => void
+  ) => () => void;
   sendDMMessage: (threadId: string, content: string) => Promise<void>;
   deleteDMMessage: (threadId: string, messageId: string) => Promise<void>;
 
@@ -241,7 +250,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     () => initialCache?.categories || []
   );
   const [reels, setReels] = useState<Reel[]>(() => initialCache?.reels || []);
-  const [publicProfiles, setPublicProfiles] = useState<PublicProfile[]>([]);
+  const [rawPublicProfiles, setRawPublicProfiles] = useState<PublicProfile[]>([]);
   const [dmThreads, setDmThreads] = useState<DMThread[]>([]);
   const [siteVisits, setSiteVisits] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(
@@ -263,6 +272,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     uid: null,
     ids: new Set(),
   });
+  const backfilledPublicUidsRef = useRef<Set<string>>(new Set());
 
   // Track 1 site visit per browser session & read counter once (no live onSnapshot broadcast storm)
   useEffect(() => {
@@ -427,19 +437,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Authenticated-only listeners: Public member directory (non-PII) & user's private DM threads
   useEffect(() => {
     if (!user) {
-      setPublicProfiles([]);
+      setRawPublicProfiles([]);
       setDmThreads([]);
       return;
     }
 
     const unsubPublicProfiles = onSnapshot(
-      query(collection(db, 'publicProfiles'), limit(100)),
+      query(collection(db, 'publicProfiles'), limit(200)),
       (snapshot) => {
         const list: PublicProfile[] = snapshot.docs.map((d) => ({
           ...(d.data() as PublicProfile),
           uid: d.id,
         }));
-        setPublicProfiles(list);
+        setRawPublicProfiles(list);
       },
       (err) => {
         console.warn('Public profiles listener error:', err);
@@ -466,7 +476,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setDmThreads(list);
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'dmThreads');
+        console.error('DM threads listener error:', err);
       }
     );
 
@@ -475,6 +485,87 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       unsubDMThreads();
     };
   }, [user]);
+
+  // Admin backfill: ensure legacy `users` accounts also have a non-PII `publicProfiles` entry for DMs
+  useEffect(() => {
+    if (!isAdmin || usersList.length === 0) return;
+
+    const existingIds = new Set(rawPublicProfiles.map((p) => p.uid));
+    const missing = usersList.filter(
+      (u) => u.uid && !existingIds.has(u.uid) && !backfilledPublicUidsRef.current.has(u.uid)
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    const backfill = async () => {
+      for (const u of missing.slice(0, 25)) {
+        if (cancelled) break;
+        backfilledPublicUidsRef.current.add(u.uid);
+        try {
+          const payload: Record<string, unknown> = {
+            uid: u.uid,
+            displayName: (u.displayName || 'Community Member').slice(0, 80),
+            photoURL: u.photoURL || '',
+            role: u.role || 'Member',
+            updatedAt: new Date().toISOString(),
+          };
+          if (u.bio) payload.bio = u.bio.slice(0, 500);
+          if (u.discordHandle) payload.discordHandle = u.discordHandle.slice(0, 80);
+          if (u.youtubeHandle) payload.youtubeHandle = u.youtubeHandle.slice(0, 120);
+          await setDoc(doc(db, 'publicProfiles', u.uid), payload, { merge: true });
+        } catch (err) {
+          console.warn(`Could not backfill public profile for ${u.uid}:`, err);
+        }
+      }
+    };
+
+    void backfill();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, usersList, rawPublicProfiles]);
+
+  // Merged non-PII member directory
+  const publicProfiles = useMemo<PublicProfile[]>(() => {
+    const byUid = new Map<string, PublicProfile>();
+    rawPublicProfiles.forEach((p) => {
+      if (p.uid) byUid.set(p.uid, p);
+    });
+
+    if (isAdmin && usersList.length > 0) {
+      usersList.forEach((u) => {
+        if (u.uid && !byUid.has(u.uid)) {
+          byUid.set(u.uid, {
+            uid: u.uid,
+            displayName: u.displayName || 'Community Member',
+            photoURL: u.photoURL || '',
+            role: u.role || 'Member',
+            bio: u.bio || '',
+            discordHandle: u.discordHandle || '',
+            youtubeHandle: u.youtubeHandle || '',
+            updatedAt: u.updatedAt || u.joinedAt,
+          });
+        }
+      });
+    }
+
+    if (user && profile && !byUid.has(user.uid)) {
+      byUid.set(user.uid, {
+        uid: user.uid,
+        displayName: profile.displayName || user.displayName || 'Community Member',
+        photoURL: profile.photoURL || user.photoURL || '',
+        role: profile.role || 'Member',
+        bio: profile.bio || '',
+        discordHandle: profile.discordHandle || '',
+        youtubeHandle: profile.youtubeHandle || '',
+        updatedAt: profile.updatedAt || profile.joinedAt,
+      });
+    }
+
+    return Array.from(byUid.values()).sort((a, b) =>
+      (a.displayName || '').localeCompare(b.displayName || '')
+    );
+  }, [rawPublicProfiles, isAdmin, usersList, user, profile]);
 
   // Admin-only listeners (Users, Feedback, Moderation Reports, Admins, Audit Logs)
   useEffect(() => {
@@ -743,6 +834,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (!safeDownloadUrl) throw new Error('Download URL is required.');
     const safeMirrorUrl = data.mirrorUrl ? assertSafeHttpUrl(data.mirrorUrl, 'Mirror URL') : undefined;
     const safeThumbUrl = assertSafeOptionalUrlOrImage(data.thumbnailUrl, 'Thumbnail URL');
+    const safeSha256 = normalizeOptionalHexHash(data.sha256, 64);
+    const safeMd5 = normalizeOptionalHexHash(data.md5, 32);
 
     const id = generateId('res');
     const newResource: Resource = {
@@ -750,6 +843,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       downloadUrl: safeDownloadUrl,
       mirrorUrl: safeMirrorUrl,
       thumbnailUrl: safeThumbUrl,
+      sha256: safeSha256 || undefined,
+      md5: safeMd5 || undefined,
       id,
       downloadsCount: 0,
       rating: 0,
@@ -790,6 +885,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         sanitized.thumbnailUrl,
         'Thumbnail URL'
       );
+    }
+    if (sanitized.sha256 !== undefined) {
+      sanitized.sha256 = normalizeOptionalHexHash(sanitized.sha256, 64);
+    }
+    if (sanitized.md5 !== undefined) {
+      sanitized.md5 = normalizeOptionalHexHash(sanitized.md5, 32);
     }
 
     const cleanPayload = Object.fromEntries(
@@ -1361,24 +1462,31 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // --- Live Chat Channels ---
   const subscribeChannelMessages = useCallback(
-    (channelId: ChatChannelId, callback: (messages: ChatMessage[]) => void) => {
+    (
+      channelId: ChatChannelId,
+      callback: (messages: ChatMessage[]) => void,
+      onError?: (err: Error) => void
+    ) => {
       const q = query(
         collection(db, 'chatChannels', channelId, 'messages'),
-        orderBy('createdAt', 'asc'),
+        orderBy('createdAt', 'desc'),
         limit(150)
       );
       return onSnapshot(
         q,
         (snap) => {
-          const list: ChatMessage[] = snap.docs.map((d) => ({
-            ...(d.data() as ChatMessage),
-            id: d.id,
-          }));
+          const list: ChatMessage[] = snap.docs
+            .map((d) => ({
+              ...(d.data() as ChatMessage),
+              id: d.id,
+            }))
+            .reverse();
           callback(list);
         },
         (err) => {
+          console.error(`Chat channel listener error (${channelId}):`, err);
           callback([]);
-          handleFirestoreError(err, OperationType.LIST, `chatChannels/${channelId}/messages`);
+          onError?.(err);
         }
       );
     },
@@ -1435,12 +1543,33 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (target.uid === user.uid) throw new Error('Cannot start a direct message with yourself.');
 
     const threadId = buildDMThreadId(user.uid, target.uid);
-    const existing = dmThreads.find((t) => t.id === threadId);
-    if (existing) return existing.id;
-
     const threadRef = doc(db, 'dmThreads', threadId);
+    const existing = dmThreads.find((t) => t.id === threadId);
+
+    if (existing) {
+      const needsSync =
+        existing.participantNames?.[target.uid] !== target.displayName.slice(0, 80) ||
+        existing.participantNames?.[user.uid] !== profile.displayName.slice(0, 80);
+      if (needsSync) {
+        try {
+          await updateDoc(threadRef, {
+            [`participantNames.${user.uid}`]: profile.displayName.slice(0, 80),
+            [`participantNames.${target.uid}`]: target.displayName.slice(0, 80),
+            [`participantAvatars.${user.uid}`]: profile.photoURL || '',
+            [`participantAvatars.${target.uid}`]: target.photoURL || '',
+            updatedAt: new Date().toISOString(),
+          });
+        } catch {
+          // Non-critical metadata refresh
+        }
+      }
+      return existing.id;
+    }
+
     const snap = await getDoc(threadRef);
-    if (snap.exists()) return threadId;
+    if (snap.exists()) {
+      return threadId;
+    }
 
     const now = new Date().toISOString();
     const newThread: DMThread = {
@@ -1470,24 +1599,31 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const subscribeDMMessages = useCallback(
-    (threadId: string, callback: (messages: DMMessage[]) => void) => {
+    (
+      threadId: string,
+      callback: (messages: DMMessage[]) => void,
+      onError?: (err: Error) => void
+    ) => {
       const q = query(
         collection(db, 'dmThreads', threadId, 'messages'),
-        orderBy('createdAt', 'asc'),
+        orderBy('createdAt', 'desc'),
         limit(200)
       );
       return onSnapshot(
         q,
         (snap) => {
-          const list: DMMessage[] = snap.docs.map((d) => ({
-            ...(d.data() as DMMessage),
-            id: d.id,
-          }));
+          const list: DMMessage[] = snap.docs
+            .map((d) => ({
+              ...(d.data() as DMMessage),
+              id: d.id,
+            }))
+            .reverse();
           callback(list);
         },
         (err) => {
+          console.error(`DM listener error (${threadId}):`, err);
           callback([]);
-          handleFirestoreError(err, OperationType.LIST, `dmThreads/${threadId}/messages`);
+          onError?.(err);
         }
       );
     },
@@ -1510,15 +1646,43 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       createdAt: now,
     };
 
+    const threadRef = doc(db, 'dmThreads', threadId);
     try {
+      const threadSnap = await getDoc(threadRef);
       const batch = writeBatch(db);
       batch.set(doc(db, 'dmThreads', threadId, 'messages', id), msgPayload);
-      batch.update(doc(db, 'dmThreads', threadId), {
-        lastMessage: trimmed.slice(0, 400),
-        lastSenderId: user.uid,
-        lastMessageAt: now,
-        updatedAt: now,
-      });
+
+      if (threadSnap.exists()) {
+        batch.update(threadRef, {
+          lastMessage: trimmed.slice(0, 400),
+          lastSenderId: user.uid,
+          lastMessageAt: now,
+          updatedAt: now,
+        });
+      } else {
+        const parts = threadId.split('_');
+        const partnerUid = parts.find((p) => p !== user.uid) || '';
+        const partnerMatch = publicProfiles.find((p) => p.uid === partnerUid);
+        const participantIds = partnerUid ? [user.uid, partnerUid].sort() : [user.uid];
+        batch.set(threadRef, {
+          id: threadId,
+          participantIds,
+          participantNames: {
+            [user.uid]: profile.displayName.slice(0, 80),
+            ...(partnerUid ? { [partnerUid]: (partnerMatch?.displayName || 'Member').slice(0, 80) } : {}),
+          },
+          participantAvatars: {
+            [user.uid]: profile.photoURL || '',
+            ...(partnerUid ? { [partnerUid]: partnerMatch?.photoURL || '' } : {}),
+          },
+          lastMessage: trimmed.slice(0, 400),
+          lastSenderId: user.uid,
+          lastMessageAt: now,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+
       await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `dmThreads/${threadId}/messages/${id}`);

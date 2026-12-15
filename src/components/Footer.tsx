@@ -39,6 +39,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
     { label: 'Overview', tab: 'home' },
     { label: 'Selected Works', tab: 'projects' },
     { label: 'Software Releases', tab: 'resources' },
+    { label: 'Malware Scanner', tab: 'scanner' },
     { label: 'Reels', tab: 'reels' },
     { label: 'Live Chat', tab: 'chat' },
     { label: 'Direct Messages', tab: 'dms' },

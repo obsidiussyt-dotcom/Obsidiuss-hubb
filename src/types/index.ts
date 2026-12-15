@@ -24,6 +24,8 @@ export interface Resource {
   featured: boolean;
   changelog?: string;
   requirements?: string;
+  sha256?: string;
+  md5?: string;
   tags: string[];
   authorId: string;
   authorName: string;

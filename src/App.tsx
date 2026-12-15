@@ -57,6 +57,9 @@ const AdminDashboardView = lazy(() =>
 const NotFoundView = lazy(() =>
   import('./views/NotFoundView').then((m) => ({ default: m.NotFoundView }))
 );
+const ScannerView = lazy(() =>
+  import('./views/ScannerView').then((m) => ({ default: m.ScannerView }))
+);
 
 const DownloadModal = lazy(() =>
   import('./components/DownloadModal').then((m) => ({ default: m.DownloadModal }))
@@ -97,6 +100,7 @@ const VALID_TABS = new Set([
   'dashboard',
   'admin',
   'signin',
+  'scanner',
 ]);
 
 const TAB_META: Record<string, { title: string; description: string }> = {
@@ -163,6 +167,11 @@ const TAB_META: Record<string, { title: string; description: string }> = {
     title: 'Sign In | OBSIDIUSS HUB',
     description:
       'Sign in to OBSIDIUSS HUB with Google or Email OTP to use Direct Messages, Live Chat, Reels, and Downloads.',
+  },
+  scanner: {
+    title: 'Malware Scanner & Decompiler | OBSIDIUSS HUB',
+    description:
+      'Inspect archives, Minecraft mods, APKs, and Windows .NET binaries for silent RATs, token stealers, and obfuscation.',
   },
   '404': {
     title: 'Page Not Found | OBSIDIUSS HUB',
@@ -577,6 +586,8 @@ function MainApp() {
               onNavigate={navigateTo}
             />
           )}
+
+          {currentTab === 'scanner' && <ScannerView />}
 
           {currentTab === '404' && (
             <NotFoundView

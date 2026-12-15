@@ -19,6 +19,8 @@
         "featured": { "type": "boolean" },
         "changelog": { "type": "string", "maxLength": 3000 },
         "requirements": { "type": "string", "maxLength": 1000 },
+        "sha256": { "type": "string", "maxLength": 64, "pattern": "^([a-f0-9]{64})?$" },
+        "md5": { "type": "string", "maxLength": 32, "pattern": "^([a-f0-9]{32})?$" },
         "authorId": { "type": "string", "maxLength": 128 },
         "authorName": { "type": "string", "maxLength": 100 },
         "createdAt": { "type": "string", "maxLength": 50 },
@@ -185,6 +187,26 @@
         "updatedAt": { "type": "string", "maxLength": 50 }
       },
       "required": ["uid", "displayName", "role"]
+    },
+    "AccountBackup": {
+      "title": "AccountBackup",
+      "description": "Verified-email keyed private profile snapshot for preserving user data across login providers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "emailLower": { "type": "string", "maxLength": 150 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 200000 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "discordHandle": { "type": "string", "maxLength": 80 },
+        "youtubeHandle": { "type": "string", "maxLength": 80 },
+        "downloadsCount": { "type": "number" },
+        "bookmarks": { "type": "array" },
+        "downloadActivity": { "type": "array" },
+        "joinedAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["uid", "emailLower", "displayName"]
     },
     "ChatMessage": {
       "title": "ChatMessage",
@@ -398,6 +420,10 @@
     "/publicProfiles/{userId}": {
       "schema": "PublicProfile",
       "description": "Non-PII public member directory for DMs, chat, and reels."
+    },
+    "/accountBackups/{emailHash}": {
+      "schema": "AccountBackup",
+      "description": "Verified-email keyed private profile backup for cross-provider persistence."
     },
     "/chatChannels/{channelId}/messages/{messageId}": {
       "schema": "ChatMessage",

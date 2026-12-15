@@ -128,27 +128,71 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const ADMIN_EMAIL = 'obsidiussyt@gmail.com';
 
-async function syncPublicProfileDoc(profile: UserProfile) {
+async function hashEmailLower(email: string): Promise<string> {
+  const normalized = email.trim().toLowerCase();
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const bytes = new TextEncoder().encode(normalized);
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  return `em_${hash.toString(16)}`;
+}
+
+async function syncPublicProfileDoc(profile: UserProfile): Promise<boolean> {
   const publicPayload: PublicProfile = {
     uid: profile.uid,
-    displayName: profile.displayName || 'Community Member',
+    displayName: (profile.displayName || 'Community Member').trim().slice(0, 80) || 'Community Member',
     photoURL: profile.photoURL || '',
     role: profile.role || 'Member',
-    bio: profile.bio || '',
-    discordHandle: profile.discordHandle || '',
-    youtubeHandle: profile.youtubeHandle || '',
+    bio: (profile.bio || '').slice(0, 600),
+    discordHandle: (profile.discordHandle || '').slice(0, 80),
+    youtubeHandle: (profile.youtubeHandle || '').slice(0, 80),
     updatedAt: new Date().toISOString(),
   };
   try {
     await setDoc(doc(db, 'publicProfiles', profile.uid), publicPayload, { merge: true });
+    return true;
   } catch (err) {
     console.warn('Public profile sync warning:', err);
+    return false;
+  }
+}
+
+async function syncAccountBackup(profile: UserProfile, emailVerified: boolean): Promise<void> {
+  const emailLower = (profile.email || '').trim().toLowerCase();
+  if (!emailVerified || !emailLower) return;
+  try {
+    const emailHash = await hashEmailLower(emailLower);
+    const backupPayload = {
+      uid: profile.uid,
+      emailLower: emailLower.slice(0, 150),
+      displayName: (profile.displayName || 'Community Member').trim().slice(0, 80) || 'Community Member',
+      photoURL: profile.photoURL || '',
+      bio: (profile.bio || '').slice(0, 600),
+      discordHandle: (profile.discordHandle || '').slice(0, 80),
+      youtubeHandle: (profile.youtubeHandle || '').slice(0, 80),
+      downloadsCount: profile.downloadsCount || 0,
+      downloadActivity: (profile.downloadActivity || []).slice(0, 50),
+      bookmarks: (profile.bookmarks || []).slice(0, 200),
+      joinedAt: (profile.joinedAt || new Date().toISOString()).slice(0, 50),
+      updatedAt: new Date().toISOString(),
+    };
+    await setDoc(doc(db, 'accountBackups', emailHash), backupPayload, { merge: true });
+  } catch (err) {
+    console.warn('Account backup sync warning:', err);
   }
 }
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<FirebaseUser | null>(() => auth.currentUser);
   const [, setAuthRevision] = useState(0);
+  const syncedPublicSessionRef = React.useRef<Set<string>>(new Set());
   const [profile, setProfile] = useState<UserProfile | null>(() => {
     try {
       const cached = localStorage.getItem('obsidiuss_cached_user');
@@ -301,28 +345,66 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
             const userDocRef = doc(db, 'users', currentUser.uid);
             let userDoc = await getDoc(userDocRef);
+            const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
 
-            if (!userDoc.exists() && currentUser.email) {
-              try {
-                const q = query(
-                  collection(db, 'users'),
-                  where('email', '==', currentUser.email.toLowerCase()),
-                  limit(1)
-                );
-                const existingSnap = await getDocs(q);
-                if (!existingSnap.empty) {
-                  const existingData = existingSnap.docs[0].data() as UserProfile;
-                  const migratedProfile: UserProfile = {
-                    ...existingData,
-                    uid: currentUser.uid,
-                    photoURL: currentUser.photoURL || existingData.photoURL || '',
-                    updatedAt: new Date().toISOString(),
-                  };
-                  await setDoc(userDocRef, migratedProfile);
-                  userDoc = await getDoc(userDocRef);
+            // If this UID doesn't have a profile yet, restore saved data by verified email
+            if (!userDoc.exists() && normalizedEmail) {
+              let restoredSource: Partial<UserProfile> | null = null;
+
+              if (currentUser.emailVerified) {
+                try {
+                  const emailHash = await hashEmailLower(normalizedEmail);
+                  const backupSnap = await getDoc(doc(db, 'accountBackups', emailHash));
+                  if (backupSnap.exists()) {
+                    restoredSource = backupSnap.data() as Partial<UserProfile>;
+                  }
+                } catch (backupErr) {
+                  console.warn('Account backup lookup warning:', backupErr);
                 }
-              } catch (migrateErr) {
-                console.warn('Profile email migration warning:', migrateErr);
+              }
+
+              if (!restoredSource && isMainAdmin) {
+                try {
+                  const q = query(
+                    collection(db, 'users'),
+                    where('email', '==', normalizedEmail),
+                    limit(1)
+                  );
+                  const existingSnap = await getDocs(q);
+                  if (!existingSnap.empty) {
+                    restoredSource = existingSnap.docs[0].data() as UserProfile;
+                  }
+                } catch (migrateErr) {
+                  console.warn('Profile email migration warning:', migrateErr);
+                }
+              }
+
+              if (restoredSource) {
+                const allowedCreateRole: UserProfile['role'] = isMainAdmin
+                  ? 'Creator'
+                  : 'Member';
+                const migratedProfile: UserProfile = {
+                  uid: currentUser.uid,
+                  displayName: (
+                    restoredSource.displayName ||
+                    currentUser.displayName ||
+                    normalizedEmail.split('@')[0] ||
+                    'Community Member'
+                  ).slice(0, 80),
+                  email: normalizedEmail,
+                  photoURL: restoredSource.photoURL || currentUser.photoURL || '',
+                  role: allowedCreateRole,
+                  bio: restoredSource.bio || '',
+                  discordHandle: restoredSource.discordHandle || '',
+                  youtubeHandle: restoredSource.youtubeHandle || (isMainAdmin ? '@obsidiuss' : ''),
+                  downloadsCount: restoredSource.downloadsCount || 0,
+                  downloadActivity: (restoredSource.downloadActivity || []).slice(0, 50),
+                  bookmarks: (restoredSource.bookmarks || []).slice(0, 200),
+                  joinedAt: restoredSource.joinedAt || new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                };
+                await setDoc(userDocRef, migratedProfile, { merge: true });
+                userDoc = await getDoc(userDocRef);
               }
             }
 
@@ -335,13 +417,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   updatedAt: new Date().toISOString(),
                 });
               }
+              if (normalizedEmail && data.email !== normalizedEmail) {
+                data.email = normalizedEmail;
+              }
               if (active) setProfile(data);
               try {
                 localStorage.setItem('obsidiuss_cached_user', JSON.stringify(data));
               } catch {
                 // ignore storage errors
               }
-              // Sync publicProfile only when public-facing fields changed since last sync
+
+              // Ensure publicProfiles/{uid} actually exists & matches before trusting localStorage sig
               const sig = `${data.displayName}|${data.photoURL || ''}|${data.role}|${data.bio || ''}|${data.discordHandle || ''}|${data.youtubeHandle || ''}`;
               const syncKey = `obsidiuss_pub_sig_${data.uid}`;
               let lastSig = '';
@@ -350,14 +436,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               } catch {
                 // ignore
               }
-              if (lastSig !== sig) {
-                await syncPublicProfileDoc(data);
+              const needsSessionCheck = !syncedPublicSessionRef.current.has(data.uid);
+              let shouldSyncPublic = lastSig !== sig;
+              if (!shouldSyncPublic && needsSessionCheck) {
                 try {
-                  localStorage.setItem(syncKey, sig);
+                  const pubSnap = await getDoc(doc(db, 'publicProfiles', data.uid));
+                  if (!pubSnap.exists()) {
+                    shouldSyncPublic = true;
+                  } else {
+                    syncedPublicSessionRef.current.add(data.uid);
+                  }
                 } catch {
-                  // ignore
+                  shouldSyncPublic = true;
                 }
               }
+              if (shouldSyncPublic) {
+                const ok = await syncPublicProfileDoc(data);
+                if (ok) {
+                  syncedPublicSessionRef.current.add(data.uid);
+                  try {
+                    localStorage.setItem(syncKey, sig);
+                  } catch {
+                    // ignore
+                  }
+                }
+              }
+
+              void syncAccountBackup(data, currentUser.emailVerified);
             } else {
               const storedPendingName = readStoredSignInName();
               const fallbackName =
@@ -369,7 +474,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               const initialProfile: UserProfile = {
                 uid: currentUser.uid,
                 displayName: fallbackName.slice(0, 80),
-                email: currentUser.email || '',
+                email: normalizedEmail,
                 photoURL: currentUser.photoURL || '',
                 role: isMainAdmin ? 'Creator' : 'Member',
                 bio: isMainAdmin
@@ -381,24 +486,38 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 joinedAt: new Date().toISOString(),
                 bookmarks: [],
               };
-              await setDoc(userDocRef, initialProfile);
+              await setDoc(userDocRef, initialProfile, { merge: true });
               if (active) setProfile(initialProfile);
               try {
                 localStorage.setItem('obsidiuss_cached_user', JSON.stringify(initialProfile));
               } catch {
                 // ignore storage errors
               }
-              syncPublicProfileDoc(initialProfile);
+              const pubOk = await syncPublicProfileDoc(initialProfile);
+              if (pubOk) {
+                syncedPublicSessionRef.current.add(initialProfile.uid);
+              }
+              void syncAccountBackup(initialProfile, currentUser.emailVerified);
             }
           } catch (error) {
             console.error('Error syncing user profile from Firestore:', error);
-            const fallbackProfile: UserProfile = {
+            let preservedCached: UserProfile | null = null;
+            try {
+              const raw = localStorage.getItem('obsidiuss_cached_user');
+              const parsed = raw ? (JSON.parse(raw) as UserProfile) : null;
+              if (parsed && parsed.uid === currentUser.uid) {
+                preservedCached = parsed;
+              }
+            } catch {
+              // ignore
+            }
+            const fallbackProfile: UserProfile = preservedCached || {
               uid: currentUser.uid,
               displayName:
                 currentUser.displayName ||
                 currentUser.email?.split('@')[0] ||
                 (isMainAdmin ? 'Obsidiuss' : 'Community Member'),
-              email: currentUser.email || '',
+              email: (currentUser.email || '').trim().toLowerCase(),
               photoURL: currentUser.photoURL || '',
               role: isMainAdmin ? 'Creator' : 'Member',
               bio: '',
@@ -486,22 +605,42 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
       );
       const userDocRef = doc(db, 'users', cred.user.uid);
-      const newProfile: UserProfile = {
-        uid: cred.user.uid,
-        displayName: cleanName,
-        email: cred.user.email || email.trim(),
-        photoURL: '',
-        role: isVerifiedMainAdmin ? 'Creator' : 'Member',
-        bio: '',
-        discordHandle: '',
-        youtubeHandle: '',
-        downloadsCount: 0,
-        joinedAt: new Date().toISOString(),
-        bookmarks: [],
-      };
-      await setDoc(userDocRef, newProfile, { merge: true });
-      await syncPublicProfileDoc(newProfile);
-      setProfile(newProfile);
+      const existingSnap = await getDoc(userDocRef);
+      const normalizedEmail = (cred.user.email || email).trim().toLowerCase();
+      let finalProfile: UserProfile;
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data() as UserProfile;
+        finalProfile = {
+          ...existingData,
+          displayName: cleanName || existingData.displayName,
+          email: normalizedEmail,
+          updatedAt: new Date().toISOString(),
+        };
+        await updateDoc(userDocRef, {
+          displayName: finalProfile.displayName,
+          updatedAt: finalProfile.updatedAt,
+        });
+      } else {
+        finalProfile = {
+          uid: cred.user.uid,
+          displayName: cleanName,
+          email: normalizedEmail,
+          photoURL: '',
+          role: isVerifiedMainAdmin ? 'Creator' : 'Member',
+          bio: '',
+          discordHandle: '',
+          youtubeHandle: '',
+          downloadsCount: 0,
+          joinedAt: new Date().toISOString(),
+          bookmarks: [],
+        };
+        await setDoc(userDocRef, finalProfile, { merge: true });
+      }
+      const pubOk = await syncPublicProfileDoc(finalProfile);
+      if (pubOk) {
+        syncedPublicSessionRef.current.add(finalProfile.uid);
+      }
+      setProfile(finalProfile);
     } catch (err) {
       console.error('Email Sign Up Error:', err);
       throw err;
@@ -661,14 +800,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         await setDoc(userRef, updated, { merge: true });
       }
       if (publicChanged) {
-        await syncPublicProfileDoc(updated);
-        try {
-          const sig = `${updated.displayName}|${updated.photoURL || ''}|${updated.role}|${updated.bio || ''}|${updated.discordHandle || ''}|${updated.youtubeHandle || ''}`;
-          localStorage.setItem(`obsidiuss_pub_sig_${updated.uid}`, sig);
-        } catch {
-          // ignore
+        const pubOk = await syncPublicProfileDoc(updated);
+        if (pubOk) {
+          syncedPublicSessionRef.current.add(updated.uid);
+          try {
+            const sig = `${updated.displayName}|${updated.photoURL || ''}|${updated.role}|${updated.bio || ''}|${updated.discordHandle || ''}|${updated.youtubeHandle || ''}`;
+            localStorage.setItem(`obsidiuss_pub_sig_${updated.uid}`, sig);
+          } catch {
+            // ignore
+          }
         }
       }
+      void syncAccountBackup(updated, user.emailVerified);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
     }

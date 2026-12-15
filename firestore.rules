@@ -76,8 +76,8 @@ service cloud.firestore {
              data.keys().hasOnly([
                'id', 'title', 'description', 'category', 'version', 'downloadUrl',
                'mirrorUrl', 'thumbnailUrl', 'fileSize', 'downloadsCount', 'rating',
-               'ratingCount', 'featured', 'changelog', 'requirements', 'tags',
-               'authorId', 'authorName', 'createdAt', 'updatedAt'
+               'ratingCount', 'featured', 'changelog', 'requirements', 'sha256', 'md5',
+               'tags', 'authorId', 'authorName', 'createdAt', 'updatedAt'
              ]) &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
              data.description is string && data.description.size() <= 5000 &&
@@ -89,6 +89,8 @@ service cloud.firestore {
              (!('fileSize' in data) || (data.fileSize is string && data.fileSize.size() <= 30)) &&
              (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 3000)) &&
              (!('requirements' in data) || (data.requirements is string && data.requirements.size() <= 1000)) &&
+             (!('sha256' in data) || (data.sha256 is string && (data.sha256.size() == 0 || data.sha256.matches('^[a-f0-9]{64}$')))) &&
+             (!('md5' in data) || (data.md5 is string && (data.md5.size() == 0 || data.md5.matches('^[a-f0-9]{32}$')))) &&
               (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
               (!('featured' in data) || data.featured is bool) &&
               (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
@@ -227,6 +229,27 @@ service cloud.firestore {
              (!('discordHandle' in data) || (data.discordHandle is string && data.discordHandle.size() <= 80)) &&
              (!('youtubeHandle' in data) || (data.youtubeHandle is string && data.youtubeHandle.size() <= 80)) &&
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidAccountBackup(data) {
+      return data.keys().hasAll(['uid', 'emailLower', 'displayName']) &&
+             data.keys().hasOnly([
+               'uid', 'emailLower', 'displayName', 'photoURL', 'bio',
+               'discordHandle', 'youtubeHandle', 'downloadsCount',
+               'downloadActivity', 'bookmarks', 'joinedAt', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.emailLower is string && data.emailLower.size() > 0 && data.emailLower.size() <= 150 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80 &&
+             (!('photoURL' in data) || isSafeOptionalUrlOrImage(data.photoURL, 200000)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
+             (!('discordHandle' in data) || (data.discordHandle is string && data.discordHandle.size() <= 80)) &&
+             (!('youtubeHandle' in data) || (data.youtubeHandle is string && data.youtubeHandle.size() <= 80)) &&
+             (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
+             (!('joinedAt' in data) || (data.joinedAt is string && data.joinedAt.size() <= 50)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+             (!('bookmarks' in data) || (data.bookmarks is list && data.bookmarks.size() <= 200)) &&
+             (!('downloadActivity' in data) || (data.downloadActivity is list && data.downloadActivity.size() <= 50));
     }
 
     function isValidChatMessage(data) {
@@ -373,8 +396,16 @@ service cloud.firestore {
     match /resources/{resourceId} {
       allow list: if true;
       allow get: if isValidId(resourceId);
-      allow create: if isAdmin() && isValidId(resourceId) && isValidResource(incoming());
-      allow delete: if isAdmin() && isValidId(resourceId);
+      allow create: if isVerified() && isValidId(resourceId) && isValidResource(incoming()) &&
+                       incoming().authorId == request.auth.uid && (
+                         (
+                           (!('featured' in incoming()) || incoming().featured == false) &&
+                           (!('downloadsCount' in incoming()) || incoming().downloadsCount == 0) &&
+                           (!('rating' in incoming()) || incoming().rating == 0) &&
+                           (!('ratingCount' in incoming()) || incoming().ratingCount == 0)
+                         ) || isAdmin()
+                       );
+      allow delete: if isValidId(resourceId) && ((isVerified() && existing().authorId == request.auth.uid) || isAdmin());
       allow update: if isValidId(resourceId) && isValidResource(incoming()) && (
         (
           incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount']) &&
@@ -603,11 +634,20 @@ service cloud.firestore {
     match /publicProfiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid &&
-                       isValidPublicProfile(incoming()) &&
-                       incoming().uid == request.auth.uid &&
-                       (incoming().role == 'Member' || isAdmin()) &&
-                       (incoming().role != 'Creator' || isPrimaryCreator());
+      allow create: if isSignedIn() && isValidId(userId) && isValidPublicProfile(incoming()) &&
+                       incoming().uid == userId && (
+                         (
+                           userId == request.auth.uid &&
+                           (
+                             incoming().role == 'Member' ||
+                             (
+                               exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                               incoming().role == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+                             )
+                           ) &&
+                           (incoming().role != 'Creator' || isPrimaryCreator())
+                         ) || isAdmin()
+                       );
       allow update: if isSignedIn() && isValidId(userId) && isValidPublicProfile(incoming()) && (
         (
           userId == request.auth.uid &&
@@ -624,6 +664,19 @@ service cloud.firestore {
         )
       );
       allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // 6c. Verified-Email Account Backups (Owner-only via verified email claim; zero public list)
+    match /accountBackups/{emailHash} {
+      allow get: if isEmailVerified() && isValidId(emailHash) &&
+                    ('email' in request.auth.token) &&
+                    (resource == null || existing().emailLower == request.auth.token.email.lower());
+      allow create, update: if isEmailVerified() && isValidId(emailHash) &&
+                               isValidAccountBackup(incoming()) &&
+                               ('email' in request.auth.token) &&
+                               incoming().emailLower == request.auth.token.email.lower() &&
+                               incoming().uid == request.auth.uid;
+      allow delete: if isAdmin() && isValidId(emailHash);
     }
 
     // 7. Live Chat Channels
@@ -650,14 +703,14 @@ service cloud.firestore {
                        incoming().participantIds == existing().participantIds;
 
       match /messages/{messageId} {
-        allow list, get: if isValidThreadId(threadId) && (isDMParticipant(threadId) || request.auth.uid in threadId);
+        allow list, get: if isSignedIn() && isValidThreadId(threadId) && (isDMParticipant(threadId) || isAdmin());
         allow create: if isVerified() && isValidThreadId(threadId) && isValidId(messageId) &&
                          isValidDMMessage(incoming()) &&
                          incoming().senderId == request.auth.uid &&
                          incoming().threadId == threadId &&
-                         (isDMParticipant(threadId) || request.auth.uid in threadId);
+                         isDMParticipant(threadId);
         allow delete: if isValidThreadId(threadId) && isValidId(messageId) &&
-                         ((isVerified() && (isDMParticipant(threadId) || existing().senderId == request.auth.uid)) || isAdmin());
+                         ((isVerified() && isDMParticipant(threadId) && existing().senderId == request.auth.uid) || isAdmin());
       }
     }
 

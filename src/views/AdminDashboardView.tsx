@@ -56,6 +56,7 @@ import {
 } from '../types';
 import { UserAvatar } from '../components/UserAvatar';
 import { RoleBadge } from '../components/RoleBadge';
+import { computeFileHashes } from '../utils/hashUtils';
 
 interface AdminDashboardViewProps {
   openAuth: () => void;
@@ -183,6 +184,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [resFeatured, setResFeatured] = useState(false);
   const [resChangelog, setResChangelog] = useState('');
   const [resRequirements, setResRequirements] = useState('');
+  const [resSha256, setResSha256] = useState('');
+  const [resMd5, setResMd5] = useState('');
   const [resTags, setResTags] = useState('');
   const [uploadingField, setUploadingField] = useState<
     'package' | 'thumbnail' | 'projectBanner' | 'reelVideo' | null
@@ -581,6 +584,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
           setResTitle(cleanTitle.slice(0, 120));
         }
+        try {
+          const { sha256, md5 } = await computeFileHashes(file);
+          setResSha256(sha256);
+          setResMd5(md5);
+        } catch {
+          // Non-fatal if hashing fails on very large stream
+        }
       }
 
       const url = await uploadFile(file, folder, {
@@ -665,6 +675,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setResFeatured(false);
     setResChangelog('');
     setResRequirements('');
+    setResSha256('');
+    setResMd5('');
     setResTags('');
   };
 
@@ -681,6 +693,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setResFeatured(r.featured);
     setResChangelog(r.changelog || '');
     setResRequirements(r.requirements || '');
+    setResSha256(r.sha256 || '');
+    setResMd5(r.md5 || '');
     setResTags((r.tags || []).join(', '));
     setIsAddingResource(true);
   };
@@ -698,6 +712,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setResFeatured(r.featured);
     setResChangelog('');
     setResRequirements(r.requirements || '');
+    setResSha256('');
+    setResMd5('');
     setResTags((r.tags || []).join(', '));
     setIsAddingResource(true);
     showToast('Cloned package details. Update the version and download link.', 'info');
@@ -729,6 +745,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           featured: resFeatured,
           changelog: resChangelog.trim(),
           requirements: resRequirements.trim(),
+          sha256: resSha256.trim(),
+          md5: resMd5.trim(),
           tags: tagsArray,
         });
         showToast('Resource updated.', 'success');
@@ -745,6 +763,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           featured: resFeatured,
           changelog: resChangelog.trim(),
           requirements: resRequirements.trim(),
+          sha256: resSha256.trim() || undefined,
+          md5: resMd5.trim() || undefined,
           tags: tagsArray,
           authorId: profile?.uid || user?.uid || '',
           authorName: profile?.displayName || 'Obsidiuss',
@@ -1720,6 +1740,35 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     maxLength={1000}
                     placeholder="e.g. Fabric 1.20.4, Android 10+"
                     className={`${inputCls} resize-none`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    SHA-256 Hash (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={resSha256}
+                    onChange={(e) => setResSha256(e.target.value)}
+                    placeholder="64-char hex (auto-computed on upload)"
+                    maxLength={64}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    MD5 Checksum (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={resMd5}
+                    onChange={(e) => setResMd5(e.target.value)}
+                    placeholder="32-char hex (auto-computed on upload)"
+                    maxLength={32}
+                    className={`${inputCls} font-mono`}
                   />
                 </div>
               </div>

@@ -9,6 +9,7 @@ import {
   Bookmark,
   Layers,
   Upload,
+  ShieldCheck,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -42,6 +43,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   initialCategory = 'all',
   initialSearch = '',
   onFilterChange,
+  onNavigate,
 }) => {
   const { resources, categories: customCategories, loading } = useData();
   const { profile, toggleBookmark } = useAuth();
@@ -126,21 +128,33 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
           Downloads &amp; Public Hub
         </h1>
-        <button
-          type="button"
-          onClick={() => {
-            if (!profile) {
-              showToast('Sign in to submit your resource.', 'info');
-              openAuth?.();
-              return;
-            }
-            setIsSubmitModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors shrink-0"
-        >
-          <Upload className="w-4 h-4" />
-          <span>Submit Public Resource</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('scanner')}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-zinc-900 text-xs font-semibold transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4 text-blue-700" />
+              <span>Scan File</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (!profile) {
+                showToast('Sign in to submit your resource.', 'info');
+                openAuth?.();
+                return;
+              }
+              setIsSubmitModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Submit Public Resource</span>
+          </button>
+        </div>
       </div>
 
       {/* Control Bar: Categories, Search & Sort */}

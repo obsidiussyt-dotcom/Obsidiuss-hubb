@@ -12,6 +12,7 @@ import {
   Flag,
   MessageSquare,
   Users,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -146,6 +147,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   const [isNewDMOpen, setIsNewDMOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
+  const [pendingPartner, setPendingPartner] = useState<{
+    uid: string;
+    displayName: string;
+    photoURL?: string;
+    role?: string;
+  } | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [dmError, setDmError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,18 +178,40 @@ export const ChatView: React.FC<ChatViewProps> = ({
   useEffect(() => {
     if (mode !== 'chat' || !user) {
       setChannelMessages([]);
+      setChatError(null);
       return;
     }
-    const unsub = subscribeChannelMessages(activeChannel, setChannelMessages);
+    setChatError(null);
+    const unsub = subscribeChannelMessages(
+      activeChannel,
+      (msgs) => {
+        setChatError(null);
+        setChannelMessages(msgs);
+      },
+      (err) => {
+        setChatError(err?.message || 'Unable to load channel messages.');
+      }
+    );
     return () => unsub();
   }, [mode, activeChannel, user, subscribeChannelMessages]);
 
   useEffect(() => {
     if (mode !== 'dms' || !activeThreadId || !user) {
       setDmMessages([]);
+      setDmError(null);
       return;
     }
-    const unsub = subscribeDMMessages(activeThreadId, setDmMessages);
+    setDmError(null);
+    const unsub = subscribeDMMessages(
+      activeThreadId,
+      (msgs) => {
+        setDmError(null);
+        setDmMessages(msgs);
+      },
+      (err) => {
+        setDmError(err?.message || 'Unable to load direct messages.');
+      }
+    );
     return () => unsub();
   }, [mode, activeThreadId, user, subscribeDMMessages]);
 
@@ -209,6 +240,38 @@ export const ChatView: React.FC<ChatViewProps> = ({
       role: directoryMatch?.role || 'Member',
     };
   };
+
+  const activePartner = useMemo(() => {
+    if (activeThread) {
+      return getThreadPartner(activeThread);
+    }
+    if (!activeThreadId || !user) return null;
+    const partnerUid = activeThreadId.split('_').find((id) => id !== user.uid) || '';
+    const directoryMatch = publicProfiles.find((p) => p.uid === partnerUid);
+    if (directoryMatch) {
+      return {
+        uid: directoryMatch.uid,
+        name: directoryMatch.displayName || 'Member',
+        avatar: directoryMatch.photoURL || '',
+        role: directoryMatch.role || 'Member',
+      };
+    }
+    if (pendingPartner && pendingPartner.uid === partnerUid) {
+      return {
+        uid: pendingPartner.uid,
+        name: pendingPartner.displayName || 'Member',
+        avatar: pendingPartner.photoURL || '',
+        role: pendingPartner.role || 'Member',
+      };
+    }
+    if (!partnerUid) return null;
+    return {
+      uid: partnerUid,
+      name: 'Community Member',
+      avatar: '',
+      role: 'Member',
+    };
+  }, [activeThread, activeThreadId, user, publicProfiles, pendingPartner]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,6 +317,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       return;
     }
     try {
+      setPendingPartner(target);
       const threadId = await startOrGetDMThread(target);
       setActiveThreadId(threadId);
       switchMode('dms');
@@ -264,18 +328,21 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
   };
 
+  const otherMembers = useMemo(
+    () => publicProfiles.filter((p) => p.uid !== user?.uid),
+    [publicProfiles, user?.uid]
+  );
+
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
-    return publicProfiles
-      .filter((p) => p.uid !== user?.uid)
-      .filter(
-        (p) =>
-          !q ||
-          p.displayName.toLowerCase().includes(q) ||
-          p.role.toLowerCase().includes(q) ||
-          (p.bio || '').toLowerCase().includes(q)
-      );
-  }, [publicProfiles, user?.uid, memberSearch]);
+    return otherMembers.filter(
+      (p) =>
+        !q ||
+        p.displayName.toLowerCase().includes(q) ||
+        p.role.toLowerCase().includes(q) ||
+        (p.bio || '').toLowerCase().includes(q)
+    );
+  }, [otherMembers, memberSearch]);
 
   const currentChannelInfo = CHANNELS.find((c) => c.id === activeChannel) || CHANNELS[0];
 
@@ -400,34 +467,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 )}
               </div>
 
-              {!user ? (
-                <div className="p-4 rounded-lg bg-white border border-slate-200 text-center space-y-3">
-                  <Lock className="w-6 h-6 text-slate-400 mx-auto" />
-                  <p className="text-xs text-slate-600">
-                    Sign in to view or start private direct messages.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={openAuth}
-                    className="w-full py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
-                  >
-                    Sign In
-                  </button>
-                </div>
-              ) : dmThreads.length === 0 ? (
-                <div className="p-4 rounded-lg bg-white border border-slate-200 text-center space-y-3">
-                  <MessageSquare className="w-6 h-6 text-slate-400 mx-auto" />
-                  <p className="text-xs text-slate-600">No direct message threads yet.</p>
-                  <button
-                    type="button"
-                    onClick={() => setIsNewDMOpen(true)}
-                    className="w-full py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
-                  >
-                    Message a Member
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5 max-h-[420px] overflow-y-auto">
+              {dmThreads.length > 0 && (
+                <div className="space-y-1.5 max-h-[260px] overflow-y-auto">
                   {dmThreads.map((thread) => {
                     const partner = getThreadPartner(thread);
                     const active = activeThreadId === thread.id;
@@ -469,6 +510,49 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   })}
                 </div>
               )}
+
+              {/* Registered Members Quick List in DM Sidebar */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-semibold text-slate-500">
+                    Registered Members ({otherMembers.length})
+                  </span>
+                </div>
+                {otherMembers.length === 0 ? (
+                  <p className="px-1 py-2 text-xs text-slate-500">
+                    No other signed-in members found yet. Other accounts appear here once they sign in.
+                  </p>
+                ) : (
+                  <div className="space-y-1 max-h-[220px] overflow-y-auto">
+                    {otherMembers.slice(0, 20).map((member) => (
+                      <button
+                        key={member.uid}
+                        type="button"
+                        onClick={() => handleStartDM(member)}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-md hover:bg-white border border-transparent hover:border-slate-200 text-left transition-colors"
+                      >
+                        <UserAvatar
+                          src={member.photoURL}
+                          name={member.displayName}
+                          sizeClass="w-8 h-8 text-xs"
+                          className="rounded-md shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-xs font-semibold text-zinc-950 truncate">
+                              {member.displayName}
+                            </span>
+                            <RoleBadge role={member.role} size="xs" />
+                          </div>
+                          {member.bio && (
+                            <p className="text-[11px] text-slate-500 truncate">{member.bio}</p>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -506,31 +590,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   {currentChannelInfo.topic}
                 </p>
               </div>
-            ) : activeThread ? (
-              (() => {
-                const partner = getThreadPartner(activeThread);
-                return (
-                  <div className="flex items-center gap-3 min-w-0">
-                    <UserAvatar
-                      src={partner.avatar}
-                      name={partner.name}
-                      sizeClass="w-9 h-9 text-xs"
-                      className="rounded-md shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
-                          {partner.name}
-                        </h2>
-                        <RoleBadge role={partner.role} size="xs" />
-                      </div>
-                      <p className="text-xs text-slate-500">
-                        Private Direct Message
-                      </p>
-                    </div>
+            ) : activePartner ? (
+              <div className="flex items-center gap-3 min-w-0">
+                <UserAvatar
+                  src={activePartner.avatar}
+                  name={activePartner.name}
+                  sizeClass="w-9 h-9 text-xs"
+                  className="rounded-md shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
+                      {activePartner.name}
+                    </h2>
+                    <RoleBadge role={activePartner.role} size="xs" />
                   </div>
-                );
-              })()
+                  <p className="text-xs text-slate-500 truncate">
+                    Private Direct Message
+                  </p>
+                </div>
+              </div>
             ) : (
               <div>
                 <h2 className="font-display text-sm font-bold text-zinc-950">Direct Messages</h2>
@@ -554,7 +633,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {/* Messages Stream */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-white">
             {mode === 'chat' ? (
-              channelMessages.length === 0 ? (
+              chatError ? (
+                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-rose-600 px-4">
+                  <AlertCircle className="w-8 h-8 text-rose-400" />
+                  <p className="text-sm font-bold text-zinc-900">Unable to load channel messages</p>
+                  <p className="text-xs text-slate-600 max-w-md">{chatError}</p>
+                </div>
+              ) : channelMessages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
                   <Hash className="w-8 h-8 text-blue-300" />
                   <p className="text-sm font-bold text-zinc-900">
@@ -702,7 +787,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   Sign In to Obsidiuss Hub
                 </button>
               </div>
-            ) : !activeThread ? (
+            ) : !activeThreadId ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-slate-500">
                 <Mail className="w-8 h-8 text-slate-300" />
                 <p className="text-sm font-semibold text-zinc-800">
@@ -715,6 +800,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 >
                   Browse Member Directory
                 </button>
+              </div>
+            ) : dmError ? (
+              <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-rose-600 px-4">
+                <AlertCircle className="w-8 h-8 text-rose-400" />
+                <p className="text-sm font-bold text-zinc-900">Unable to load direct messages</p>
+                <p className="text-xs text-slate-600 max-w-md">{dmError}</p>
               </div>
             ) : dmMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
@@ -745,7 +836,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {(isMine || isAdmin) && (
                         <button
                           type="button"
-                          onClick={() => deleteDMMessage(activeThread.id, msg.id)}
+                          onClick={() => deleteDMMessage(activeThreadId, msg.id)}
                           className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-2 -right-2 p-1.5 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-rose-600 transition-opacity"
                           title="Delete message"
                         >
@@ -782,7 +873,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   Sign In
                 </button>
               </div>
-            ) : mode === 'dms' && !activeThread ? (
+            ) : mode === 'dms' && !activeThreadId ? (
               <div className="text-center text-xs text-slate-500 py-2">
                 Choose or start a conversation from the left panel to send a direct message.
               </div>

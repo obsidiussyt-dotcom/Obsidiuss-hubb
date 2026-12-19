@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from '../utils/supabaseClient';
+import {
+  supabase,
+  isSupabaseConfigured,
+  ensureSupabaseClient,
+  subscribeSupabaseConfig,
+} from '../utils/supabaseClient';
 import { saveMyProfile } from '../utils/chatApi';
 import { useLocalPrefs } from './LocalPrefsContext';
 
@@ -68,7 +73,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { setDisplayName } = useLocalPrefs();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(Boolean(supabase));
+  const [configured, setConfigured] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup' | 'magic'>('signin');
   const [profileRevision, setProfileRevision] = useState(0);
@@ -83,35 +89,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-
     let mounted = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setSession(data.session ?? null);
-        setUser(data.session?.user ?? null);
-        syncUserToLocalPrefs(data.session?.user ?? null);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
+    let unsubscribeAuth: (() => void) | null = null;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return;
-      setSession(nextSession ?? null);
-      setUser(nextSession?.user ?? null);
-      syncUserToLocalPrefs(nextSession?.user ?? null);
-      setLoading(false);
+    const attachClient = () => {
+      const client = supabase;
+      if (!client || !mounted) return;
+      setConfigured(true);
+
+      client.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!mounted) return;
+          setSession(data.session ?? null);
+          setUser(data.session?.user ?? null);
+          syncUserToLocalPrefs(data.session?.user ?? null);
+        })
+        .finally(() => {
+          if (mounted) setLoading(false);
+        });
+
+      const { data: sub } = client.auth.onAuthStateChange((_event, nextSession) => {
+        if (!mounted) return;
+        setSession(nextSession ?? null);
+        setUser(nextSession?.user ?? null);
+        syncUserToLocalPrefs(nextSession?.user ?? null);
+        setLoading(false);
+      });
+      unsubscribeAuth = () => sub.subscription.unsubscribe();
+    };
+
+    const unsubConfig = subscribeSupabaseConfig(() => {
+      if (!unsubscribeAuth && supabase) {
+        attachClient();
+      }
     });
+
+    if (supabase) {
+      attachClient();
+    } else {
+      void ensureSupabaseClient().then((client) => {
+        if (!mounted) return;
+        if (client && !unsubscribeAuth) {
+          attachClient();
+        } else if (!client) {
+          setConfigured(false);
+          setLoading(false);
+        }
+      });
+    }
 
     return () => {
       mounted = false;
-      sub.subscription.unsubscribe();
+      unsubConfig();
+      unsubscribeAuth?.();
     };
   }, [syncUserToLocalPrefs]);
 
@@ -248,7 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         session,
         loading,
-        isConfigured: isSupabaseConfigured,
+        isConfigured: configured,
         isAuthenticated: Boolean(user),
         displayName: extractDisplayName(user),
         email: user?.email || '',

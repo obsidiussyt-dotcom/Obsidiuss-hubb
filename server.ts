@@ -91,12 +91,17 @@ function extractSupabaseProjectRef(url: string): string {
   return match ? match[1] : '';
 }
 
+const DEFAULT_SUPABASE_URL = 'https://zxgpwbprvkyvgfvdiqmk.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lCmoIhAQIEnzfYFx0d7png_SrTqepJF';
+
 function getSupabaseConfig() {
-  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL);
+  const url = normalizeSupabaseUrl(
+    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL
+  );
   const publishableKey = (
     process.env.SUPABASE_PUBLISHABLE_KEY ||
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    ''
+    DEFAULT_SUPABASE_PUBLISHABLE_KEY
   ).trim();
   const secretKey = (process.env.SUPABASE_SECRET_KEY || '').trim();
   return {
@@ -1854,6 +1859,16 @@ async function startServer() {
     getAdminEmailAllowlist,
   });
 
+  app.get('/api/config/public', (_req: ExpressRequest, res: ExpressResponse) => {
+    const cfg = getSupabaseConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      ok: true,
+      supabaseUrl: cfg.url,
+      supabasePublishableKey: cfg.publishableKey,
+    });
+  });
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1863,9 +1878,26 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: ExpressRequest, res: ExpressResponse) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', async (_req: ExpressRequest, res: ExpressResponse) => {
+      try {
+        const rawHtml = await fsp.readFile(indexHtmlPath, 'utf8');
+        const cfg = getSupabaseConfig();
+        const safePayload = JSON.stringify({
+          supabaseUrl: cfg.url,
+          supabasePublishableKey: cfg.publishableKey,
+        }).replace(/</g, '\\u003c');
+        const tag = `<script>window.__OBSIDIUSS_PUBLIC_CONFIG__=${safePayload};</script>`;
+        const html = rawHtml.includes('</head>')
+          ? rawHtml.replace('</head>', `    ${tag}\n  </head>`)
+          : `${tag}${rawHtml}`;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(html);
+      } catch {
+        res.sendFile(indexHtmlPath);
+      }
     });
   }
 

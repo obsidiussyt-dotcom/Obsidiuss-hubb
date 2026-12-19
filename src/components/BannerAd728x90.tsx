@@ -22,11 +22,11 @@ export const BannerAd728x90: React.FC<{ className?: string }> = ({ className = '
   }, []);
 
   return (
-    <div className={`w-full flex justify-center ${className}`}>
+    <div className={`w-full flex justify-center overflow-visible ${className}`}>
       <div
         ref={containerRef}
         aria-label="Advertisement 728x90"
-        className="w-full max-w-[728px] min-h-[90px] bg-white border border-slate-200 rounded-md overflow-hidden flex items-center justify-center"
+        className="w-full max-w-[728px] min-h-[90px] bg-white border border-slate-200 rounded-md overflow-visible flex items-center justify-center"
       />
     </div>
   );

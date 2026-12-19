@@ -12,15 +12,14 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useToast } from '../context/ToastContext';
 import { Resource, ResourceCategory } from '../types';
 import type { NavigateOptions } from '../App';
-import { SubmitResourceModal } from '../components/SubmitResourceModal';
+import { isAdminUploadedResource } from '../utils/resourceFilters';
 
 interface ResourcesViewProps {
   onSelectResource: (resource: Resource) => void;
-  openAuth?: () => void;
   initialCategory?: ResourceCategory;
   initialSearch?: string;
   onFilterChange?: (category: ResourceCategory, search: string) => void;
@@ -39,21 +38,24 @@ const DEFAULT_CATEGORIES: { id: ResourceCategory; label: string }[] = [
 
 export const ResourcesView: React.FC<ResourcesViewProps> = ({
   onSelectResource,
-  openAuth,
   initialCategory = 'all',
   initialSearch = '',
   onFilterChange,
   onNavigate,
 }) => {
-  const { resources, categories: customCategories, loading } = useData();
-  const { profile, toggleBookmark } = useAuth();
+  const { resources: allResources, categories: customCategories, loading, isAdmin } = useData();
+  const { bookmarks, toggleBookmark } = useLocalPrefs();
   const { showToast } = useToast();
+
+  const resources = useMemo(
+    () => allResources.filter(isAdminUploadedResource),
+    [allResources]
+  );
 
   const [activeCategory, setActiveCategory] = useState<ResourceCategory>(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [sortBy, setSortBy] = useState<'newest' | 'downloads' | 'rating'>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
   useEffect(() => {
     setActiveCategory(initialCategory);
@@ -110,14 +112,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       });
   }, [resources, activeCategory, searchQuery, sortBy]);
 
-  const handleBookmarkToggle = async (e: React.MouseEvent, resourceId: string) => {
+  const handleBookmarkToggle = (e: React.MouseEvent, resourceId: string) => {
     e.stopPropagation();
-    if (!profile) {
-      showToast('Sign in to bookmark resources.', 'info');
-      openAuth?.();
-      return;
-    }
-    const added = await toggleBookmark(resourceId);
+    const added = toggleBookmark(resourceId);
     showToast(added ? 'Saved to bookmarks.' : 'Removed from bookmarks.', 'info');
   };
 
@@ -125,9 +122,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 sm:space-y-8">
       {/* Header */}
       <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
-          Downloads &amp; Public Hub
-        </h1>
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
+            Downloads
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Official releases published by Obsidiuss.
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {onNavigate && (
             <button
@@ -139,21 +141,27 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               <span>Scan File</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              if (!profile) {
-                showToast('Sign in to submit your resource.', 'info');
-                openAuth?.();
-                return;
-              }
-              setIsSubmitModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Submit Public Resource</span>
-          </button>
+          {onNavigate && isAdmin ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload in Admin</span>
+            </button>
+          ) : (
+            onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('uploads')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Public Uploads</span>
+              </button>
+            )
+          )}
         </div>
       </div>
 
@@ -291,7 +299,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredResources.map((res) => {
-            const isBookmarked = profile?.bookmarks?.includes(res.id);
+            const isBookmarked = bookmarks.includes(res.id);
             return (
               <div
                 key={res.id}
@@ -324,9 +332,20 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   </div>
 
                   <div className="p-5 space-y-2">
-                    <p className="text-xs font-mono text-blue-700 tabular-nums">
-                      {res.category} · {res.version}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                      <p className="text-blue-700 truncate">
+                        {res.category} · {res.version}
+                      </p>
+                      {(res.scanVerdict === 'CLEAN' || res.scanVerdict === 'LOW_RISK') && (
+                        <span
+                          className="inline-flex items-center gap-1 text-emerald-700 font-semibold shrink-0"
+                          title={`Verified via obsidiuss.bond (${res.scanCertId || 'Static Scan'})`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Verified</span>
+                        </span>
+                      )}
+                    </div>
                     <h3 className="font-display text-base font-bold text-zinc-950 group-hover:text-blue-700 transition-colors line-clamp-1">
                       {res.title}
                     </h3>
@@ -384,7 +403,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   </div>
                 )}
                 <div>
-                  <div className="flex items-center gap-1.5 mb-1 text-xs font-mono tabular-nums">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-1 text-xs font-mono tabular-nums">
                     <span className="text-blue-700 font-semibold">
                       {res.category}
                     </span>
@@ -392,6 +411,15 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     <span className="text-slate-500">
                       {res.version}
                     </span>
+                    {(res.scanVerdict === 'CLEAN' || res.scanVerdict === 'LOW_RISK') && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Verified Clean</span>
+                        </span>
+                      </>
+                    )}
                   </div>
                   <h3 className="text-sm font-bold text-zinc-950 hover:text-blue-700 transition-colors">
                     {res.title}
@@ -424,12 +452,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </div>
           ))}
         </div>
-      )}
-      {isSubmitModalOpen && (
-        <SubmitResourceModal
-          onClose={() => setIsSubmitModalOpen(false)}
-          openAuth={() => openAuth?.()}
-        />
       )}
     </div>
   );

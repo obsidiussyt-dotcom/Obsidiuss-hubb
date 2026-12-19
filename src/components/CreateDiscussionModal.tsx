@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, MessageSquarePlus } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useToast } from '../context/ToastContext';
 import { Discussion } from '../types';
 
@@ -17,11 +17,12 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
   onSuccess,
 }) => {
   const { addDiscussion } = useData();
-  const { profile } = useAuth();
+  const { displayName, setDisplayName } = useLocalPrefs();
   const { showToast } = useToast();
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [authorName, setAuthorName] = useState(displayName);
   const [category, setCategory] = useState<Discussion['category']>('General');
   const [tagsInput, setTagsInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -42,11 +43,14 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
 
     setSubmitting(true);
     try {
+      const cleanAuthor = authorName.trim() || 'Guest';
+      setDisplayName(cleanAuthor);
       await addDiscussion({
         title: title.trim(),
         content: content.trim(),
         category,
         tags: tags.length > 0 ? tags : ['General'],
+        authorName: cleanAuthor,
       });
       showToast('Discussion topic published.', 'success');
       setTitle('');
@@ -55,7 +59,7 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
       onSuccess();
       onClose();
     } catch {
-      showToast('Failed to post discussion. Please verify your session.', 'error');
+      showToast('Failed to post discussion. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -63,14 +67,14 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl rounded-lg border border-slate-200 shadow-lg bg-white text-slate-800 overflow-hidden animate-modal-pop"
+        className="relative w-full max-w-xl max-h-[92dvh] rounded-lg border border-slate-200 shadow-lg bg-white text-slate-800 flex flex-col overflow-hidden animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
+        <div className="shrink-0 p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
               <MessageSquarePlus className="w-4 h-4" />
@@ -89,7 +93,7 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
           <div>
             <label className="block text-xs font-medium text-zinc-800 mb-1.5">
               Topic Title
@@ -153,11 +157,21 @@ export const CreateDiscussionModal: React.FC<CreateDiscussionModalProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-xs text-slate-500">
-              Posting as{' '}
-              <span className="text-blue-700 font-medium">{profile?.displayName || 'Guest'}</span>
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex items-center gap-2">
+              <label htmlFor="disc-author" className="text-xs text-slate-500">
+                Author:
+              </label>
+              <input
+                id="disc-author"
+                type="text"
+                value={authorName}
+                onChange={(e) => setAuthorName(e.target.value)}
+                maxLength={40}
+                placeholder="Guest"
+                className="w-36 px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
+              />
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"

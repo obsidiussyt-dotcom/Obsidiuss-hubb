@@ -8,28 +8,22 @@ import {
   Plus,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
 import type { NavigateOptions } from '../App';
+import { useAdGate, triggerAnchorDownload } from '../context/AdGateContext';
 
 interface ProjectsViewProps {
   setCurrentTab: (tab: string) => void;
   onNavigate?: (tab: string, options?: NavigateOptions) => void;
-  openAuth: () => void;
 }
 
 export const ProjectsView: React.FC<ProjectsViewProps> = ({
   setCurrentTab,
   onNavigate,
-  openAuth,
 }) => {
-  const { projects, loading, toggleProjectStar, starredProjectIds } = useData();
-  const { user, isAdmin } = useAuth();
+  const { projects, loading, toggleProjectStar, starredProjectIds, isAdmin } = useData();
+  const { requestDownload } = useAdGate();
 
   const handleStarClick = async (projectId: string) => {
-    if (!user) {
-      openAuth();
-      return;
-    }
     try {
       await toggleProjectStar(projectId);
     } catch {
@@ -58,7 +52,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
         {isAdmin && (
           <button
-            onClick={() => setCurrentTab('admin')}
+            onClick={() => (onNavigate ?? setCurrentTab)('admin')}
             className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -84,9 +78,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             <FolderGit2 className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm font-semibold text-zinc-950">No projects published yet</p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              {isAdmin
-                ? 'Use the Admin Panel to publish software projects and repository links.'
-                : 'Projects will appear here once published by Obsidiuss.'}
+              Software builds, client tools, and open-source repositories will appear here once published.
             </p>
             <button
               onClick={() => (onNavigate ?? setCurrentTab)('resources')}
@@ -194,15 +186,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     </div>
 
                     {proj.downloadUrl && (
-                      <a
-                        href={proj.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestDownload(proj.title, () =>
+                            triggerAnchorDownload(proj.downloadUrl!)
+                          )
+                        }
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download</span>
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>

@@ -32,15 +32,15 @@ export const NativeBannerAd: React.FC<{ className?: string }> = ({
   }, []);
 
   return (
-    <div className={`w-full flex justify-center ${className}`}>
-      <div className="w-full max-w-[360px] sm:max-w-[420px] rounded-md bg-white border border-slate-200 p-1.5 overflow-hidden">
+    <div className={`w-full flex justify-center overflow-visible ${className}`}>
+      <div className="w-full max-w-[728px] rounded-md bg-white border border-slate-200 p-2 overflow-visible">
         <div
           id={NATIVE_BANNER_CONTAINER_ID}
           ref={containerRef}
           aria-label="Sponsored Native Banner"
-          className="w-full min-h-[50px] max-h-[110px] overflow-hidden"
+          className="w-full min-h-[90px] overflow-visible"
         />
-        <div ref={scriptHostRef} className="hidden" aria-hidden="true" />
+        <div ref={scriptHostRef} className="w-full overflow-visible" />
       </div>
     </div>
   );

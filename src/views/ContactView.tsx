@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Mail,
   Send,
@@ -8,6 +8,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { NavigateOptions } from '../App';
 
@@ -18,6 +19,7 @@ interface ContactViewProps {
 
 export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
   const { submitFeedback } = useData();
+  const { user, displayName: authName, email: authEmail } = useAuth();
   const { showToast } = useToast();
 
   const [name, setName] = useState('');
@@ -26,6 +28,13 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenRules }) => {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setName((prev) => (prev ? prev : authName !== 'Guest' ? authName : ''));
+      setEmail((prev) => (prev ? prev : authEmail || ''));
+    }
+  }, [user, authName, authEmail]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -63,19 +63,19 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
             <p className="text-slate-700">
               Every tool, Minecraft mod, and Android APK on OBSIDIUSS HUB is checked against malware,
               token loggers, crypto miners, and adware. Do not share unsafe links, cracked software,
-              or unverified executables in discussions, reels, or chat channels.
+              or unverified executables in discussions or reels.
             </p>
           </div>
 
           <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
             <div className="flex items-center gap-2 text-zinc-950 font-semibold text-sm">
               <HeartHandshake className="w-4 h-4 text-blue-700 shrink-0" />
-              <span>2. Respectful Live Chat &amp; Direct Messaging</span>
+              <span>2. Respectful Forum &amp; Community Conduct</span>
             </div>
             <p className="text-slate-700">
               Treat creators, modders, and all community members with respect. Hate speech,
-              harassment, spamming, unsolicited advertising in private DMs, and abuse are prohibited.
-              Keep channels focused on gaming, software, and collaboration.
+              harassment, spamming, unsolicited advertising, and abuse are prohibited.
+              Keep threads focused on gaming, software, and collaboration.
             </p>
           </div>
 
@@ -117,12 +117,11 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
           <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-sm text-zinc-950">
               <ShieldAlert className="w-4 h-4 text-blue-700 shrink-0" />
-              <span>6. Moderation &amp; Administration</span>
+              <span>6. Content Moderation</span>
             </div>
             <p className="text-xs text-slate-700 leading-relaxed">
-              The platform administrator (<span className="font-semibold text-zinc-950">Obsidiuss</span>)
-              and appointed moderators may remove non-compliant content, revoke permissions, or
-              suspend accounts that violate these rules.
+              The platform maintainer (<span className="font-semibold text-zinc-950">Obsidiuss</span>)
+              may remove non-compliant packages, spam threads, or flagged links that violate these rules.
             </p>
           </div>
         </div>
@@ -131,7 +130,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         <div className="p-5 sm:p-6 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-b-lg">
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <Shield className="w-3.5 h-3.5 text-blue-700" />
-            <span>Applies to all registered members on OBSIDIUSS HUB</span>
+            <span>Applies to all content shared on OBSIDIUSS HUB</span>
           </div>
           <button
             onClick={onClose}

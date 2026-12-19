@@ -19,13 +19,13 @@ export const SmartLinkAd: React.FC<SmartLinkAdProps> = ({
       href={SMART_LINK_AD_URL}
       target="_blank"
       rel="noopener noreferrer sponsored"
-      className={`w-full max-w-[728px] mx-auto px-4 py-3 rounded-md bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-700 flex items-center justify-between gap-4 transition-colors group ${className}`}
+      className={`w-full max-w-[728px] mx-auto px-4 py-3 rounded-md bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-700 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4 overflow-visible transition-colors group ${className}`}
     >
-      <div className="min-w-0">
-        <p className="text-xs font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors break-words">
           {label}
         </p>
-        <p className="text-xs text-slate-500 truncate">{description}</p>
+        <p className="text-xs text-slate-500 break-words">{description}</p>
       </div>
       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950 group-hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0">
         <span>Visit</span>

@@ -27,62 +27,60 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
     }
   };
 
+  const platformLinks = [
+    { label: 'Home', tab: 'home' },
+    { label: 'Downloads', tab: 'resources' },
+    { label: 'Public Uploads', tab: 'uploads' },
+    { label: 'Chat & Discussions', tab: 'chat' },
+    { label: 'Projects', tab: 'projects' },
+    { label: 'Malware Scanner', tab: 'scanner' },
+    { label: 'Reels', tab: 'reels' },
+    { label: 'Devlogs', tab: 'announcements' },
+    { label: 'My Profile', tab: 'profile' },
+  ];
+
   const categoryLinks: { label: string; category: ResourceCategory }[] = [
     { label: 'Minecraft Mods & Clients', category: 'minecraft' },
     { label: 'Android Applications', category: 'android' },
     { label: 'PC Software & Tools', category: 'pc-software' },
-    { label: 'Source Codes', category: 'source-code' },
+    { label: 'Source Code', category: 'source-code' },
     { label: 'Tutorials & Guides', category: 'tutorials' },
   ];
 
-  const navLinks = [
-    { label: 'Overview', tab: 'home' },
-    { label: 'Selected Works', tab: 'projects' },
-    { label: 'Software Releases', tab: 'resources' },
-    { label: 'Malware Scanner', tab: 'scanner' },
-    { label: 'Reels', tab: 'reels' },
-    { label: 'Live Chat', tab: 'chat' },
-    { label: 'Direct Messages', tab: 'dms' },
-    { label: 'Community Forum', tab: 'community' },
-    { label: 'Devlogs', tab: 'announcements' },
-  ];
-
   return (
-    <footer className="w-full border-t border-slate-200 bg-white text-slate-600 mt-12 sm:mt-16 relative">
-      <div className="h-[2px] w-full bg-zinc-950" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 lg:pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
-          {/* Creator Brand Column */}
-          <div className="lg:col-span-2 space-y-4">
+    <footer className="w-full border-t-2 border-zinc-950 bg-slate-50/40 text-slate-600 mt-14 sm:mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 md:pb-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+          {/* Brand Column */}
+          <div className="sm:col-span-2 lg:col-span-4 space-y-4">
             <a
               href="/"
               onClick={(e) => {
                 e.preventDefault();
                 navigate('home');
               }}
-              className="flex items-center gap-3 w-fit group"
+              className="flex items-center gap-2.5 w-fit group"
             >
-              <BrandLogo size={36} />
-              <span className="text-xl font-bold tracking-tight text-zinc-950 group-hover:text-blue-700 transition-colors">
+              <BrandLogo size={32} />
+              <span className="font-display text-lg font-bold tracking-tight text-zinc-950 group-hover:text-blue-700 transition-colors">
                 OBSIDIUSS
               </span>
             </a>
-            <p className="text-xs text-slate-600 max-w-sm leading-relaxed">
-              Software releases, projects, live chat, and reels by{' '}
-              <strong className="font-semibold text-zinc-950">Obsidiuss</strong>.
+            <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+              Verified software releases, game mods, PC tools, source code, and community uploads published with integrity checks.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2">
               <PWAInstallButton />
             </div>
           </div>
 
-          {/* Platform Navigation */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-950">
-              Navigation
+          {/* Platform */}
+          <div className="lg:col-span-3 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+              Platform
             </h4>
-            <ul className="space-y-2 text-xs">
-              {navLinks.map((item) => (
+            <ul className="space-y-2 text-sm">
+              {platformLinks.map((item) => (
                 <li key={item.tab}>
                   <a
                     href={buildHref(item.tab)}
@@ -99,12 +97,12 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
             </ul>
           </div>
 
-          {/* Resources Direct Category Deep-Links */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-950">
+          {/* Categories */}
+          <div className="lg:col-span-3 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
               Categories
             </h4>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               {categoryLinks.map((item) => (
                 <li key={item.category}>
                   <a
@@ -122,12 +120,12 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
             </ul>
           </div>
 
-          {/* Official Social Links */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-950">
-              Channels
+          {/* Connect */}
+          <div className="lg:col-span-2 space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+              Connect
             </h4>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               <li>
                 <a
                   href="https://discord.com/invite/aAgf7bnCNd"
@@ -135,7 +133,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition-colors"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>Discord</span>
                   <ExternalLink className="w-3 h-3 opacity-60" />
                 </a>
@@ -147,7 +145,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition-colors"
                 >
-                  <Youtube className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <Youtube className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>YouTube</span>
                   <ExternalLink className="w-3 h-3 opacity-60" />
                 </a>
@@ -159,36 +157,52 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-slate-600 hover:text-blue-700 transition-colors"
                 >
-                  <Instagram className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <Instagram className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>Instagram</span>
                   <ExternalLink className="w-3 h-3 opacity-60" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/contact"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('contact');
+                  }}
+                  className="text-slate-600 hover:text-blue-700 transition-colors"
+                >
+                  Contact Support
                 </a>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Bar */}
+        {/* Classic Bottom Legal Bar */}
         <div className="border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2 text-center sm:text-left">
-            <span className="font-semibold text-zinc-950">OBSIDIUSS HUB</span>
-          </div>
+          <p className="text-center sm:text-left">
+            © {new Date().getFullYear()} <span className="font-semibold text-zinc-950">OBSIDIUSS HUB</span>. All rights reserved.
+          </p>
 
           <div className="flex flex-wrap items-center justify-center gap-5">
             {onOpenRules && (
-              <button onClick={onOpenRules} className="hover:text-blue-700 transition-colors text-slate-600">
+              <button
+                type="button"
+                onClick={onOpenRules}
+                className="hover:text-blue-700 transition-colors text-slate-600"
+              >
                 Rules
               </button>
             )}
             <a
-              href="/dashboard"
+              href="/vault"
               onClick={(e) => {
                 e.preventDefault();
-                navigate('dashboard');
+                navigate('vault');
               }}
               className="hover:text-blue-700 transition-colors"
             >
-              Profile
+              File Vault
             </a>
             <a
               href="/about"
@@ -210,7 +224,16 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
             >
               Contact
             </a>
-            <span>© {new Date().getFullYear()} Obsidiuss</span>
+            <a
+              href="/admin"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('admin');
+              }}
+              className="hover:text-blue-700 transition-colors"
+            >
+              Admin
+            </a>
           </div>
         </div>
       </div>

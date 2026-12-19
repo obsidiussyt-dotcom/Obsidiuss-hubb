@@ -77,6 +77,9 @@ service cloud.firestore {
                'id', 'title', 'description', 'category', 'version', 'downloadUrl',
                'mirrorUrl', 'thumbnailUrl', 'fileSize', 'downloadsCount', 'rating',
                'ratingCount', 'featured', 'changelog', 'requirements', 'sha256', 'md5',
+               'scanVerdict', 'scanCertId', 'scanRiskScore', 'scanConfidence',
+               'scanFindingsCount', 'scanDetectedType', 'scanFileName',
+               'scanFileSizeBytes', 'scannedAt',
                'tags', 'authorId', 'authorName', 'createdAt', 'updatedAt'
              ]) &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
@@ -91,15 +94,24 @@ service cloud.firestore {
              (!('requirements' in data) || (data.requirements is string && data.requirements.size() <= 1000)) &&
              (!('sha256' in data) || (data.sha256 is string && (data.sha256.size() == 0 || data.sha256.matches('^[a-f0-9]{64}$')))) &&
              (!('md5' in data) || (data.md5 is string && (data.md5.size() == 0 || data.md5.matches('^[a-f0-9]{32}$')))) &&
-              (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
-              (!('featured' in data) || data.featured is bool) &&
-              (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
-              (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
-              (!('ratingCount' in data) || (data.ratingCount is number && data.ratingCount >= 0)) &&
-              (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100)) &&
-              (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
-              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
-              data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128;
+             (!('scanVerdict' in data) || data.scanVerdict in ['CLEAN', 'LOW_RISK', 'SUSPICIOUS', 'MALICIOUS']) &&
+             (!('scanCertId' in data) || (data.scanCertId is string && data.scanCertId.size() <= 40 && (data.scanCertId.size() == 0 || data.scanCertId.matches('^OBS-[A-F0-9]{6}-[A-F0-9]{6}$')))) &&
+             (!('scanRiskScore' in data) || (data.scanRiskScore is number && data.scanRiskScore >= 0 && data.scanRiskScore <= 100)) &&
+             (!('scanConfidence' in data) || (data.scanConfidence is number && data.scanConfidence >= 0 && data.scanConfidence <= 100)) &&
+             (!('scanFindingsCount' in data) || (data.scanFindingsCount is number && data.scanFindingsCount >= 0 && data.scanFindingsCount <= 10000)) &&
+             (!('scanDetectedType' in data) || (data.scanDetectedType is string && data.scanDetectedType.size() <= 100)) &&
+             (!('scanFileName' in data) || (data.scanFileName is string && data.scanFileName.size() <= 180)) &&
+             (!('scanFileSizeBytes' in data) || (data.scanFileSizeBytes is number && data.scanFileSizeBytes >= 0)) &&
+             (!('scannedAt' in data) || (data.scannedAt is string && data.scannedAt.size() <= 50)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)))) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('downloadsCount' in data) || (data.downloadsCount is number && data.downloadsCount >= 0)) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+             (!('ratingCount' in data) || (data.ratingCount is number && data.ratingCount >= 0)) &&
+             (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+             data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128;
     }
 
     function isValidRating(data) {
@@ -390,6 +402,34 @@ service cloud.firestore {
              (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
              (!('details' in data) || (data.details is string && data.details.size() <= 500)) &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 50;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+               'certId', 'fileName', 'fileSize', 'detectedType', 'verdict',
+               'riskScore', 'confidence', 'findingsCount', 'filesAnalyzed',
+               'sha256', 'md5', 'publisherName', 'issuerId', 'issuedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'certId', 'fileName', 'fileSize', 'detectedType', 'verdict',
+               'riskScore', 'confidence', 'findingsCount', 'filesAnalyzed',
+               'sha256', 'md5', 'publisherName', 'issuerId', 'issuedAt', 'resourceId'
+             ]) &&
+             data.certId is string && data.certId.matches('^OBS-[A-F0-9]{6}-[A-F0-9]{6}$') &&
+             data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 180 &&
+             data.fileSize is number && data.fileSize >= 0 &&
+             data.detectedType is string && data.detectedType.size() > 0 && data.detectedType.size() <= 100 &&
+             data.verdict in ['CLEAN', 'LOW_RISK', 'SUSPICIOUS', 'MALICIOUS'] &&
+             data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
+             data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+             data.findingsCount is number && data.findingsCount >= 0 && data.findingsCount <= 10000 &&
+             data.filesAnalyzed is number && data.filesAnalyzed >= 1 && data.filesAnalyzed <= 50000 &&
+             data.sha256 is string && data.sha256.matches('^[a-f0-9]{64}$') &&
+             data.md5 is string && data.md5.matches('^[a-f0-9]{32}$') &&
+             data.publisherName is string && data.publisherName.size() > 0 && data.publisherName.size() <= 80 &&
+             data.issuerId is string && data.issuerId.size() > 0 && data.issuerId.size() <= 128 &&
+             data.issuedAt is string && data.issuedAt.size() > 0 && data.issuedAt.size() <= 50 &&
+             (!('resourceId' in data) || (data.resourceId is string && data.resourceId.size() <= 128));
     }
 
     // 1. Resources collection
@@ -844,6 +884,21 @@ service cloud.firestore {
     // 15. Connection Test Probe
     match /test/{docId} {
       allow get: if docId == 'connection';
+    }
+
+    // 16. Public Certificate Verification Ledger (Zero PII)
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if true;
+      allow create: if isVerified() && isValidId(certId) && isValidCertificate(incoming()) &&
+                       incoming().certId == certId &&
+                       incoming().issuerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(certId) && isValidCertificate(incoming()) &&
+                       incoming().certId == certId &&
+                       incoming().sha256 == existing().sha256 &&
+                       (existing().issuerId == request.auth.uid || isAdmin()) &&
+                       incoming().issuerId == existing().issuerId;
+      allow delete: if isValidId(certId) && ((isVerified() && existing().issuerId == request.auth.uid) || isAdmin());
     }
   }
 }

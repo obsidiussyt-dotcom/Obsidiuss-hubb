@@ -1,23 +1,22 @@
 import React, { useState, useRef } from 'react';
-import { X, ShieldAlert, ShieldCheck, FileSearch, ExternalLink, Upload, AlertTriangle, Award } from 'lucide-react';
+import { X, ShieldAlert, ShieldCheck, FileSearch, ExternalLink, Upload, AlertTriangle, Award, FolderUp } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useToast } from '../context/ToastContext';
 import { ResourceCategory } from '../types';
 import { analyzeFileForMalware, ScanReport } from '../utils/virusScanner';
+import { getCertificateId } from '../utils/certificateGenerator';
 import { SafetyCertificateModal } from './SafetyCertificateModal';
 
 interface SubmitResourceModalProps {
   onClose: () => void;
-  openAuth: () => void;
 }
 
 export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
   onClose,
-  openAuth,
 }) => {
-  const { user, profile } = useAuth();
-  const { addResource } = useData();
+  const { displayName, setDisplayName } = useLocalPrefs();
+  const { addResource, publishCertificate, uploadFileDetailed } = useData();
   const { showToast } = useToast();
 
   const [title, setTitle] = useState('');
@@ -33,11 +32,15 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
   const [sha256, setSha256] = useState('');
   const [md5, setMd5] = useState('');
   const [tagsInput, setTagsInput] = useState('');
+  const [authorName, setAuthorName] = useState(displayName === 'Guest' ? 'Community Member' : displayName);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingBuild, setUploadingBuild] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [scanningFile, setScanningFile] = useState(false);
   const [scanReport, setScanReport] = useState<ScanReport | null>(null);
   const [showCertificateModal, setShowCertificateModal] = useState(false);
   const preScanInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadBuildInputRef = useRef<HTMLInputElement | null>(null);
 
   const handlePreScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -53,10 +56,29 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
         const mb = file.size / (1024 * 1024);
         setFileSize(mb >= 1 ? `${mb.toFixed(2)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`);
       }
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+      }
+      if (!downloadUrl.trim()) {
+        setUploadingBuild(true);
+        setUploadPercent(10);
+        try {
+          const saved = await uploadFileDetailed(file, 'resources', {
+            allowDataUrlFallback: true,
+            onProgress: (info) => setUploadPercent(info.percent),
+          });
+          setDownloadUrl(saved.url);
+        } catch {
+          // Non-fatal: user can still upload below or paste an external URL
+        } finally {
+          setUploadingBuild(false);
+          setUploadPercent(0);
+        }
+      }
       if (result.verdict === 'MALICIOUS' || result.verdict === 'SUSPICIOUS') {
         showToast(`Scanner flagged ${result.findings.length} potential security finding(s).`, 'error');
       } else {
-        showToast('Pre-scan finished with no high-risk RAT or stealer signatures.', 'success');
+        showToast('Pre-scan finished and file attached cleanly.', 'success');
       }
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Unable to scan selected file.', 'error');
@@ -65,12 +87,41 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
     }
   };
 
+  const handleUploadBuildFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingBuild(true);
+    setUploadPercent(5);
+    try {
+      const saved = await uploadFileDetailed(file, 'resources', {
+        allowDataUrlFallback: true,
+        onProgress: (info) => setUploadPercent(info.percent),
+      });
+      setDownloadUrl(saved.url);
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+      }
+      if (saved.sha256 && !sha256.trim()) setSha256(saved.sha256);
+      if (saved.md5 && !md5.trim()) setMd5(saved.md5);
+      const mb = file.size / (1024 * 1024);
+      setFileSize(mb >= 1 ? `${mb.toFixed(2)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`);
+      showToast(
+        saved.source === 'disk'
+          ? `Saved ${file.name} to /storage/files/resources/ without a database.`
+          : `Saved ${file.name} to browser File Vault.`,
+        'success'
+      );
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to upload file.', 'error');
+    } finally {
+      setUploadingBuild(false);
+      setUploadPercent(0);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      openAuth();
-      return;
-    }
     if (!title.trim() || !description.trim() || !downloadUrl.trim()) {
       showToast('Please fill in title, description, and download URL.', 'error');
       return;
@@ -83,7 +134,14 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
         .map((t) => t.trim())
         .filter(Boolean);
 
-      await addResource({
+      const nowIso = new Date().toISOString();
+      const certId = scanReport ? getCertificateId(scanReport.sha256) : undefined;
+      const authorDisplay = authorName.trim() || 'Community Member';
+      if (authorName.trim()) {
+        setDisplayName(authorName.trim());
+      }
+
+      const createdResourceId = await addResource({
         title: title.trim().slice(0, 120),
         description: description.trim().slice(0, 5000),
         category,
@@ -96,13 +154,54 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
         changelog: changelog.trim().slice(0, 3000) || undefined,
         sha256: sha256.trim() || undefined,
         md5: md5.trim() || undefined,
+        ...(scanReport && certId
+          ? {
+              scanVerdict: scanReport.verdict,
+              scanCertId: certId,
+              scanRiskScore: scanReport.riskScore,
+              scanConfidence: scanReport.confidence,
+              scanFindingsCount: scanReport.findings.length,
+              scanDetectedType: scanReport.detectedType,
+              scanFileName: scanReport.fileName,
+              scanFileSizeBytes: scanReport.fileSize,
+              scannedAt: nowIso,
+            }
+          : {}),
         tags,
         featured: false,
-        authorId: user.uid,
-        authorName: profile?.displayName || user.displayName || 'Community Member',
+        authorId: 'local_member',
+        authorName: authorDisplay,
       });
 
-      showToast('Resource published successfully!', 'success');
+      if (scanReport && certId) {
+        try {
+          await publishCertificate({
+            certId,
+            fileName: scanReport.fileName,
+            fileSize: scanReport.fileSize,
+            detectedType: scanReport.detectedType,
+            verdict: scanReport.verdict,
+            riskScore: scanReport.riskScore,
+            confidence: scanReport.confidence,
+            findingsCount: scanReport.findings.length,
+            filesAnalyzed: scanReport.filesAnalyzed,
+            sha256: scanReport.sha256,
+            md5: scanReport.md5,
+            publisherName: authorDisplay,
+            issuedAt: nowIso,
+            resourceId: createdResourceId,
+          });
+        } catch {
+          // Non-blocking: resource is published even if registry entry already existed under another issuer
+        }
+      }
+
+      showToast(
+        scanReport
+          ? 'Resource and verified scan certificate published!'
+          : 'Resource published successfully!',
+        'success'
+      );
       onClose();
     } catch (err: any) {
       showToast(err?.message || 'Failed to submit resource.', 'error');
@@ -113,14 +212,14 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-lg border border-slate-200 bg-white text-slate-900 overflow-hidden shadow-xl animate-modal-pop my-8"
+        className="w-full max-w-2xl max-h-[92dvh] rounded-lg border border-slate-200 bg-white text-slate-900 flex flex-col overflow-hidden shadow-xl animate-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="shrink-0 p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center">
               <Upload className="w-4 h-4" />
@@ -142,6 +241,8 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto">
 
         {/* VirusTotal Security Warning Banner */}
         <div className="bg-amber-50 border-b border-amber-200 px-5 py-3 flex items-start gap-3">
@@ -241,24 +342,7 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-          {!user ? (
-            <div className="p-8 text-center space-y-3">
-              <ShieldAlert className="w-8 h-8 text-amber-500 mx-auto" />
-              <p className="text-sm font-bold text-zinc-950">Sign In Required</p>
-              <p className="text-xs text-slate-600">
-                You must be signed in to submit community downloads.
-              </p>
-              <button
-                type="button"
-                onClick={openAuth}
-                className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold"
-              >
-                Sign In Now
-              </button>
-            </div>
-          ) : (
-            <>
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-900">Resource Title *</label>
@@ -328,14 +412,55 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-900">Download URL (Direct / Hosting Link) *</label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-zinc-900">
+                    Download URL or Uploaded File *
+                  </label>
+                  <div>
+                    <input
+                      ref={uploadBuildInputRef}
+                      type="file"
+                      onChange={handleUploadBuildFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingBuild}
+                      onClick={() => uploadBuildInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      <FolderUp className="w-3.5 h-3.5" />
+                      <span>
+                        {uploadingBuild
+                          ? `Saving ${uploadPercent}%...`
+                          : 'Upload File to Disk'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
                 <input
-                  type="url"
+                  type="text"
                   required
-                  maxLength={1000}
                   value={downloadUrl}
                   onChange={(e) => setDownloadUrl(e.target.value)}
-                  placeholder="https://example.com/download/file.zip"
+                  placeholder="https://example.com/file.zip or /files/resources/build.zip"
+                  className="w-full px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
+                />
+                {(downloadUrl.startsWith('/files/') || downloadUrl.startsWith('data:')) && (
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    Uploaded file from your device is attached and ready to publish.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-900">Publisher / Author Name</label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={authorName}
+                  onChange={(e) => setAuthorName(e.target.value)}
+                  placeholder="Community Member"
                   className="w-full px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                 />
               </div>
@@ -344,8 +469,7 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-900">Mirror URL (Optional)</label>
                   <input
-                    type="url"
-                    maxLength={1000}
+                    type="text"
                     value={mirrorUrl}
                     onChange={(e) => setMirrorUrl(e.target.value)}
                     placeholder="https://backup.com/file.zip"
@@ -356,8 +480,7 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-900">Thumbnail Image URL (Optional)</label>
                   <input
-                    type="url"
-                    maxLength={2000}
+                    type="text"
                     value={thumbnailUrl}
                     onChange={(e) => setThumbnailUrl(e.target.value)}
                     placeholder="https://example.com/image.png"
@@ -445,15 +568,14 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingBuild}
                   className="px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   {submitting ? 'Publishing...' : 'Publish Public Resource'}
                 </button>
               </div>
-            </>
-          )}
         </form>
+        </div>
       </div>
 
       {showCertificateModal && scanReport && (

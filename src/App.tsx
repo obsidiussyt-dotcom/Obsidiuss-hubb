@@ -5,19 +5,22 @@
 
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { ArrowUp } from 'lucide-react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { LocalPrefsProvider } from './context/LocalPrefsContext';
+import { AuthProvider } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
 import { ToastProvider } from './context/ToastContext';
+import { ChatAlertsProvider } from './context/ChatAlertsContext';
+import { AdGateProvider } from './context/AdGateContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineBanner } from './components/PWAControls';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { SupabaseAuthModal } from './components/SupabaseAuthModal';
 import { BannerAd728x90 } from './components/BannerAd728x90';
 import { BannerAd320x50 } from './components/BannerAd320x50';
 import { SmartLinkAd } from './components/SmartLinkAd';
 import { NativeBannerAd } from './components/NativeBannerAd';
-import { PopunderAd } from './components/PopunderAd';
 import { HomeView } from './views/HomeView';
 import { Resource, ResourceCategory } from './types';
 
@@ -33,12 +36,6 @@ const CommunityView = lazy(() =>
 const ReelsView = lazy(() =>
   import('./views/ReelsView').then((m) => ({ default: m.ReelsView }))
 );
-const ChatView = lazy(() =>
-  import('./views/ChatView').then((m) => ({ default: m.ChatView }))
-);
-const SignInView = lazy(() =>
-  import('./views/SignInView').then((m) => ({ default: m.SignInView }))
-);
 const AnnouncementsView = lazy(() =>
   import('./views/AnnouncementsView').then((m) => ({ default: m.AnnouncementsView }))
 );
@@ -48,8 +45,8 @@ const AboutView = lazy(() =>
 const ContactView = lazy(() =>
   import('./views/ContactView').then((m) => ({ default: m.ContactView }))
 );
-const UserDashboardView = lazy(() =>
-  import('./views/UserDashboardView').then((m) => ({ default: m.UserDashboardView }))
+const VaultView = lazy(() =>
+  import('./views/VaultView').then((m) => ({ default: m.VaultView }))
 );
 const AdminDashboardView = lazy(() =>
   import('./views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView }))
@@ -60,15 +57,24 @@ const NotFoundView = lazy(() =>
 const ScannerView = lazy(() =>
   import('./views/ScannerView').then((m) => ({ default: m.ScannerView }))
 );
+const UploadsView = lazy(() =>
+  import('./views/UploadsView').then((m) => ({ default: m.UploadsView }))
+);
+const ProfileView = lazy(() =>
+  import('./views/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const ChatView = lazy(() =>
+  import('./views/ChatView').then((m) => ({ default: m.ChatView }))
+);
+const PublicProfileView = lazy(() =>
+  import('./views/PublicProfileView').then((m) => ({ default: m.PublicProfileView }))
+);
 
 const DownloadModal = lazy(() =>
   import('./components/DownloadModal').then((m) => ({ default: m.DownloadModal }))
 );
 const GlobalSearchModal = lazy(() =>
   import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
-);
-const AuthModal = lazy(() =>
-  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
 );
 const ReportModal = lazy(() =>
   import('./components/ReportModal').then((m) => ({ default: m.ReportModal }))
@@ -83,95 +89,104 @@ export interface NavigateOptions {
   resourceId?: string;
   threadId?: string;
   reelId?: string;
-  dmThreadId?: string;
+  verifyCert?: string;
+  scannerMode?: 'file' | 'paste' | 'verify';
+  userId?: string;
+  chatSection?: 'chat' | 'discussions';
 }
 
 const VALID_TABS = new Set([
   'home',
+  'uploads',
+  'chat',
+  'profile',
+  'user',
   'resources',
   'projects',
   'reels',
-  'chat',
-  'dms',
+  'vault',
   'community',
   'announcements',
   'about',
   'contact',
-  'dashboard',
   'admin',
-  'signin',
   'scanner',
 ]);
 
 const TAB_META: Record<string, { title: string; description: string }> = {
   home: {
-    title: 'OBSIDIUSS HUB: Software & Systems Portfolio',
+    title: 'OBSIDIUSS HUB — Verified Software, Mods & Community Uploads',
     description:
-      'Verified downloads for Minecraft packages, JVM optimizations, Android utilities, open source software, and developer tools by Obsidiuss.',
+      'Discover tested Minecraft builds, Android apps, PC tools, open-source projects, and community uploads. Scan files for safety, save favorites, and share releases on OBSIDIUSS HUB.',
   },
   resources: {
-    title: 'Software Releases & Downloads | OBSIDIUSS',
+    title: 'Downloads | OBSIDIUSS HUB',
     description:
-      'Download Minecraft mods, clients, Android apps, PC software, source code, and developer guides by Obsidiuss.',
+      'Official Minecraft mods, clients, Android apps, PC software, source code, and developer guides published by Obsidiuss.',
+  },
+  uploads: {
+    title: 'Public Uploads | OBSIDIUSS HUB',
+    description:
+      'Browse and share community software, mods, APKs, scripts, and files linked to Supabase member accounts.',
+  },
+  profile: {
+    title: 'Member Profile | OBSIDIUSS HUB',
+    description:
+      'Customize your avatar and bio, and manage your liked uploads, saved items, and public files on OBSIDIUSS HUB.',
+  },
+  chat: {
+    title: 'Chat & Discussions | OBSIDIUSS HUB',
+    description:
+      'Join real-time community groups, browse forum discussions, message members directly, and explore avatars and bios on OBSIDIUSS HUB.',
+  },
+  user: {
+    title: 'Member Profile | OBSIDIUSS HUB',
+    description:
+      'View a community member profile, bio, and public uploads on OBSIDIUSS HUB.',
   },
   projects: {
-    title: 'Projects | OBSIDIUSS',
+    title: 'Projects | OBSIDIUSS HUB',
     description:
-      'Standalone game clients, native Android utilities, and open source applications developed by Obsidiuss.',
+      'Standalone game clients, native Android utilities, and open-source tools engineered by Obsidiuss.',
   },
   reels: {
-    title: 'Reels & Dev Clips | OBSIDIUSS',
+    title: 'Reels & Dev Clips | OBSIDIUSS HUB',
     description:
       'Short developer demos, benchmarks, mod previews, and walkthroughs from Obsidiuss.',
   },
-  chat: {
-    title: 'Live Chat | OBSIDIUSS',
+  vault: {
+    title: 'File Vault | OBSIDIUSS HUB',
     description:
-      'Real-time community chat channels across Minecraft development, Android, and technical help.',
-  },
-  dms: {
-    title: 'Direct Messages | OBSIDIUSS',
-    description:
-      'Private real-time messaging between registered OBSIDIUSS HUB members.',
+      'Direct file archive and backup exports for releases, images, and shared assets.',
   },
   community: {
-    title: 'Community Forum | OBSIDIUSS',
+    title: 'Community Forum | OBSIDIUSS HUB',
     description:
-      'Join community discussions, ask for mod setup support, and share feedback with members.',
+      'Join community discussions, ask for setup support, and share feedback.',
   },
   announcements: {
-    title: 'Devlogs & Updates | OBSIDIUSS',
+    title: 'Devlogs & Updates | OBSIDIUSS HUB',
     description:
-      'Technical devlogs, release notes, and architecture updates from Obsidiuss.',
+      'Technical devlogs, release notes, and platform updates from Obsidiuss.',
   },
   about: {
-    title: 'About Obsidiuss: Developer & Maintainer',
+    title: 'About Obsidiuss | OBSIDIUSS HUB',
     description:
-      'Learn about Obsidiuss, development principles, verified downloads, and project links.',
+      'Learn about Obsidiuss, development principles, verified builds, and official channels.',
   },
   contact: {
-    title: 'Contact | OBSIDIUSS',
+    title: 'Contact | OBSIDIUSS HUB',
     description:
       'Direct bug reports, feature suggestions, and project inquiries for Obsidiuss.',
   },
-  dashboard: {
-    title: 'Member Dashboard | OBSIDIUSS',
-    description:
-      'Manage profile settings, bookmarked resources, download history, and forum topics.',
-  },
   admin: {
-    title: 'Admin Panel | OBSIDIUSS',
-    description: 'Manage resources, projects, announcements, users, and moderation.',
-  },
-  signin: {
-    title: 'Sign In | OBSIDIUSS HUB',
-    description:
-      'Sign in to OBSIDIUSS HUB with Google or Email OTP to use Direct Messages, Live Chat, Reels, and Downloads.',
+    title: 'Manage Hub | OBSIDIUSS HUB',
+    description: 'Manage resources, projects, announcements, files, and community content.',
   },
   scanner: {
-    title: 'Malware Scanner & Decompiler | OBSIDIUSS HUB',
+    title: 'Malware Scanner | OBSIDIUSS HUB',
     description:
-      'Inspect archives, Minecraft mods, APKs, and Windows .NET binaries for silent RATs, token stealers, and obfuscation.',
+      'Inspect archives, Minecraft mods, APKs, and Windows .NET binaries for suspicious code and obfuscation.',
   },
   '404': {
     title: 'Page Not Found | OBSIDIUSS HUB',
@@ -188,7 +203,10 @@ export function buildHref(tab: string, options?: NavigateOptions): string {
   if (options.resourceId) params.set('resource', options.resourceId);
   if (options.threadId) params.set('thread', options.threadId);
   if (options.reelId) params.set('reel', options.reelId);
-  if (options.dmThreadId) params.set('dm', options.dmThreadId);
+  if (options.verifyCert) params.set('cert', options.verifyCert);
+  if (options.scannerMode) params.set('mode', options.scannerMode);
+  if (options.userId) params.set('user', options.userId);
+  if (options.chatSection === 'discussions') params.set('section', 'discussions');
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
 }
@@ -196,25 +214,47 @@ export function buildHref(tab: string, options?: NavigateOptions): string {
 function getTabFromPath(pathname: string): string {
   const clean = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   if (!clean) return 'home';
+  if (clean === 'dashboard') return 'vault';
+  if (clean === 'properties') return 'uploads';
+  if (clean === 'community') return 'chat';
+  if (clean.startsWith('u/') && clean.length > 2) return 'user';
   if (VALID_TABS.has(clean)) return clean;
   return '404';
 }
 
+function readUserIdFromPath(pathname: string): string | null {
+  const clean = pathname.replace(/^\/+|\/+$/g, '');
+  if (clean.toLowerCase().startsWith('u/') && clean.length > 2) {
+    return decodeURIComponent(clean.slice(2));
+  }
+  return null;
+}
+
 function readUrlParams() {
   const params = new URLSearchParams(window.location.search);
+  const modeParam = params.get('mode');
+  const scannerMode: 'file' | 'paste' | 'verify' | null =
+    modeParam === 'file' || modeParam === 'paste' || modeParam === 'verify'
+      ? modeParam
+      : null;
+  const pathIsCommunity = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase() === 'community';
+  const chatSection: 'chat' | 'discussions' =
+    pathIsCommunity || params.get('section') === 'discussions' ? 'discussions' : 'chat';
   return {
     category: (params.get('category') as ResourceCategory) || 'all',
     search: params.get('q') || '',
     resourceId: params.get('resource') || null,
     threadId: params.get('thread') || null,
     reelId: params.get('reel') || null,
-    dmThreadId: params.get('dm') || null,
+    verifyCert: params.get('cert') || null,
+    scannerMode,
+    userId: params.get('user') || readUserIdFromPath(window.location.pathname) || null,
+    chatSection,
   };
 }
 
 function MainApp() {
-  const { resources, startOrGetDMThread } = useData();
-  const { user, isAdmin, isVip, loading: authLoading, pendingEmailLinkPrompt } = useAuth();
+  const { resources } = useData();
   const initialParams = readUrlParams();
 
   const [currentTab, setCurrentTabState] = useState<string>(() =>
@@ -231,13 +271,17 @@ function MainApp() {
     initialParams.threadId
   );
   const [pendingReelId, setPendingReelId] = useState<string | null>(initialParams.reelId);
-  const [activeDmThreadId, setActiveDmThreadId] = useState<string | null>(
-    initialParams.dmThreadId
+  const [pendingVerifyCert, setPendingVerifyCert] = useState<string | null>(
+    initialParams.verifyCert
   );
+  const [scannerMode, setScannerMode] = useState<'file' | 'paste' | 'verify' | null>(
+    initialParams.scannerMode
+  );
+  const [publicUserId, setPublicUserId] = useState<string | null>(initialParams.userId);
+  const [chatSection, setChatSection] = useState<'chat' | 'discussions'>(initialParams.chatSection);
 
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -245,7 +289,7 @@ function MainApp() {
     isOpen: boolean;
     targetId: string;
     targetTitle: string;
-    targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' | 'chat';
+    targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel';
   }>({
     isOpen: false,
     targetId: '',
@@ -254,28 +298,45 @@ function MainApp() {
   });
 
   const navigateTo = useCallback((tab: string, options?: NavigateOptions) => {
-    setCurrentTabState(tab);
+    const resolvedTab =
+      tab === 'dashboard'
+        ? 'vault'
+        : tab === 'properties'
+        ? 'uploads'
+        : tab === 'community'
+        ? 'chat'
+        : tab;
+    setCurrentTabState(resolvedTab);
 
-    if (tab === 'resources') {
-      setResourceCategory(options?.category ?? 'all');
-      setResourceSearch(options?.search ?? '');
-      if (options?.resourceId) {
-        setPendingResourceId(options.resourceId);
+    const nextOptions: NavigateOptions | undefined =
+      tab === 'community'
+        ? { ...options, chatSection: 'discussions' }
+        : options;
+
+    if (resolvedTab === 'resources') {
+      setResourceCategory(nextOptions?.category ?? 'all');
+      setResourceSearch(nextOptions?.search ?? '');
+      if (nextOptions?.resourceId) {
+        setPendingResourceId(nextOptions.resourceId);
       }
-    } else if (tab === 'community') {
-      setCommunityThreadId(options?.threadId ?? null);
-    } else if (tab === 'reels') {
-      setPendingReelId(options?.reelId ?? null);
-    } else if (tab === 'dms' || tab === 'chat') {
-      if (options?.dmThreadId !== undefined) {
-        setActiveDmThreadId(options.dmThreadId ?? null);
+    } else if (resolvedTab === 'chat') {
+      setChatSection(nextOptions?.chatSection ?? (tab === 'community' ? 'discussions' : 'chat'));
+      if (nextOptions?.threadId !== undefined) {
+        setCommunityThreadId(nextOptions.threadId ?? null);
       }
+    } else if (resolvedTab === 'user') {
+      setPublicUserId(nextOptions?.userId ?? null);
+    } else if (resolvedTab === 'reels') {
+      setPendingReelId(nextOptions?.reelId ?? null);
+    } else if (resolvedTab === 'scanner') {
+      setPendingVerifyCert(nextOptions?.verifyCert ?? null);
+      setScannerMode(nextOptions?.scannerMode ?? (nextOptions?.verifyCert ? 'verify' : null));
     }
 
-    const targetUrl = buildHref(tab, options);
+    const targetUrl = buildHref(resolvedTab, nextOptions);
     const currentUrl = window.location.pathname + window.location.search;
     if (currentUrl !== targetUrl) {
-      window.history.pushState({ tab, options }, '', targetUrl);
+      window.history.pushState({ tab: resolvedTab, options: nextOptions }, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -287,7 +348,6 @@ function MainApp() {
     [navigateTo]
   );
 
-  // Sync deep-linked ?resource=<id> once Firestore resources arrive
   useEffect(() => {
     if (pendingResourceId && resources.length > 0) {
       const match = resources.find((r) => r.id === pendingResourceId);
@@ -298,7 +358,6 @@ function MainApp() {
     }
   }, [pendingResourceId, resources]);
 
-  // Handle browser Back / Forward navigation
   useEffect(() => {
     const handlePopState = () => {
       const nextTab = getTabFromPath(window.location.pathname);
@@ -308,7 +367,10 @@ function MainApp() {
       setResourceSearch(params.search);
       setCommunityThreadId(params.threadId);
       setPendingReelId(params.reelId);
-      setActiveDmThreadId(params.dmThreadId);
+      setPendingVerifyCert(params.verifyCert);
+      setScannerMode(params.scannerMode);
+      setPublicUserId(params.userId);
+      setChatSection(params.chatSection);
       if (params.resourceId) {
         const match = resources.find((r) => r.id === params.resourceId);
         setSelectedResource(match || null);
@@ -320,12 +382,8 @@ function MainApp() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [resources]);
 
-  // Dynamic Page Title, Meta Description & Canonical URL per route
   useEffect(() => {
-    const meta =
-      currentTab === 'admin' && !isAdmin
-        ? { title: 'Restricted Area | OBSIDIUSS HUB', description: 'Restricted area on OBSIDIUSS HUB.' }
-        : TAB_META[currentTab] || TAB_META['404'];
+    const meta = TAB_META[currentTab] || TAB_META['404'];
     document.title = selectedResource
       ? `${selectedResource.title} (${selectedResource.version}) | OBSIDIUSS HUB`
       : meta.title;
@@ -345,23 +403,14 @@ function MainApp() {
       document.head.appendChild(canonical);
     }
     canonical.href = window.location.origin + window.location.pathname;
-  }, [currentTab, selectedResource, isAdmin]);
+  }, [currentTab, selectedResource]);
 
-  // Scroll-to-Top visibility listener
   useEffect(() => {
     const onScroll = () => setShowScrollTop(window.scrollY > 400);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Automatically open sign-in modal if an Email OTP link lands outside /signin
-  useEffect(() => {
-    if (pendingEmailLinkPrompt && currentTab !== 'signin') {
-      setIsAuthOpen(true);
-    }
-  }, [pendingEmailLinkPrompt, currentTab]);
-
-  // Global keyboard shortcut for Quick Search (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -405,37 +454,24 @@ function MainApp() {
   const handleThreadChange = useCallback(
     (threadId: string | null) => {
       setCommunityThreadId(threadId);
-      if (currentTab === 'community') {
-        const nextUrl = buildHref('community', threadId ? { threadId } : undefined);
+      if (currentTab === 'chat') {
+        const nextUrl = buildHref('chat', {
+          chatSection: 'discussions',
+          ...(threadId ? { threadId } : {}),
+        });
         if (window.location.pathname + window.location.search !== nextUrl) {
-          window.history.pushState({ tab: 'community', threadId }, '', nextUrl);
+          window.history.pushState({ tab: 'chat', chatSection: 'discussions', threadId }, '', nextUrl);
         }
       }
     },
     [currentTab]
   );
 
-  const handleStartDMWithUser = useCallback(
-    async (target: { uid: string; displayName: string; photoURL?: string }) => {
-      try {
-        const threadId = await startOrGetDMThread(target);
-        navigateTo('dms', { dmThreadId: threadId });
-      } catch {
-        setIsAuthOpen(true);
-      }
-    },
-    [startOrGetDMThread, navigateTo]
-  );
-
   const openReport = (
     targetId: string,
     targetTitle: string,
-    targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' | 'chat' = 'resource'
+    targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' = 'resource'
   ) => {
-    if (!user) {
-      setIsAuthOpen(true);
-      return;
-    }
     setReportState({
       isOpen: true,
       targetId,
@@ -448,11 +484,10 @@ function MainApp() {
     setReportState((prev) => ({ ...prev, isOpen: false }));
   };
 
-  const showAds = !authLoading && !isVip && currentTab !== 'signin' && currentTab !== 'admin';
+  const showAds = !['admin', 'chat', 'profile', 'user'].includes(currentTab);
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 flex flex-col selection:bg-blue-700/15 selection:text-blue-900">
-      <PopunderAd enabled={showAds} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold"
@@ -463,13 +498,10 @@ function MainApp() {
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
+        onNavigate={navigateTo}
         openSearch={() => setIsSearchOpen(true)}
-        openAuth={() => setIsAuthOpen(true)}
-        onOpenRules={() => {
-          if (isAdmin) setIsRulesOpen(true);
-        }}
+        onOpenRules={() => setIsRulesOpen(true)}
       />
-
 
       <main id="main-content" className="flex-1">
         {currentTab === 'home' && (
@@ -477,7 +509,6 @@ function MainApp() {
             setCurrentTab={setCurrentTab}
             onNavigate={navigateTo}
             onSelectResource={handleSelectResource}
-            openAuth={() => setIsAuthOpen(true)}
           />
         )}
 
@@ -496,7 +527,6 @@ function MainApp() {
           {currentTab === 'resources' && (
             <ResourcesView
               onSelectResource={handleSelectResource}
-              openAuth={() => setIsAuthOpen(true)}
               initialCategory={resourceCategory}
               initialSearch={resourceSearch}
               onFilterChange={(cat, q) => {
@@ -513,42 +543,21 @@ function MainApp() {
           )}
 
           {currentTab === 'projects' && (
-            <ProjectsView
-              setCurrentTab={setCurrentTab}
-              onNavigate={navigateTo}
-              openAuth={() => setIsAuthOpen(true)}
-            />
+            <ProjectsView setCurrentTab={setCurrentTab} onNavigate={navigateTo} />
           )}
 
           {currentTab === 'reels' && (
-            <ReelsView
-              openAuth={() => setIsAuthOpen(true)}
-              initialReelId={pendingReelId}
-              onStartDMWithUser={handleStartDMWithUser}
-              onOpenReport={openReport}
-            />
+            <ReelsView initialReelId={pendingReelId} onOpenReport={openReport} />
           )}
 
-          {(currentTab === 'chat' || currentTab === 'dms') && (
-            <ChatView
-              initialMode={currentTab === 'dms' ? 'dms' : 'chat'}
-              initialDmThreadId={activeDmThreadId}
-              openAuth={() => setIsAuthOpen(true)}
-              onOpenReport={openReport}
-              onModeChange={(nextMode) => {
-                const targetTab = nextMode === 'dms' ? 'dms' : 'chat';
-                if (currentTab !== targetTab) {
-                  navigateTo(targetTab);
-                }
-              }}
-            />
+          {currentTab === 'vault' && (
+            <VaultView onSelectResource={handleSelectResource} onNavigate={navigateTo} />
           )}
 
           {currentTab === 'community' && (
             <CommunityView
-              openAuth={() => setIsAuthOpen(true)}
               onOpenReport={openReport}
-              onOpenRules={isAdmin ? () => setIsRulesOpen(true) : () => {}}
+              onOpenRules={() => setIsRulesOpen(true)}
               selectedThreadId={communityThreadId}
               onThreadChange={handleThreadChange}
               onNavigate={navigateTo}
@@ -558,36 +567,44 @@ function MainApp() {
           {currentTab === 'announcements' && <AnnouncementsView onNavigate={navigateTo} />}
 
           {currentTab === 'about' && (
-            <AboutView onNavigate={navigateTo} onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined} />
+            <AboutView onNavigate={navigateTo} onOpenRules={() => setIsRulesOpen(true)} />
           )}
 
           {currentTab === 'contact' && (
-            <ContactView onNavigate={navigateTo} onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined} />
+            <ContactView onNavigate={navigateTo} onOpenRules={() => setIsRulesOpen(true)} />
           )}
 
-          {currentTab === 'dashboard' && (
-            <UserDashboardView
-              onSelectResource={handleSelectResource}
-              setCurrentTab={setCurrentTab}
+          {currentTab === 'admin' && <AdminDashboardView setCurrentTab={setCurrentTab} />}
+
+          {currentTab === 'scanner' && (
+            <ScannerView initialVerifyQuery={pendingVerifyCert} initialMode={scannerMode} />
+          )}
+
+          {currentTab === 'uploads' && <UploadsView onNavigate={navigateTo} />}
+
+          {currentTab === 'chat' && (
+            <ChatView
               onNavigate={navigateTo}
-              openAuth={() => setIsAuthOpen(true)}
+              initialSection={chatSection}
+              selectedThreadId={communityThreadId}
+              onThreadChange={handleThreadChange}
+              onOpenReport={openReport}
+              onOpenRules={() => setIsRulesOpen(true)}
             />
           )}
 
-          {currentTab === 'admin' && (
-            <AdminDashboardView
-              openAuth={() => setIsAuthOpen(true)}
-              setCurrentTab={setCurrentTab}
-            />
-          )}
+          {currentTab === 'profile' && <ProfileView onNavigate={navigateTo} />}
 
-          {currentTab === 'signin' && (
-            <SignInView
-              onNavigate={navigateTo}
-            />
-          )}
-
-          {currentTab === 'scanner' && <ScannerView />}
+          {currentTab === 'user' &&
+            (publicUserId ? (
+              <PublicProfileView userId={publicUserId} onNavigate={navigateTo} />
+            ) : (
+              <NotFoundView
+                onNavigate={navigateTo}
+                onGoHome={() => setCurrentTab('home')}
+                onGoResources={() => setCurrentTab('resources')}
+              />
+            ))}
 
           {currentTab === '404' && (
             <NotFoundView
@@ -611,7 +628,7 @@ function MainApp() {
       <Footer
         setCurrentTab={setCurrentTab}
         onNavigate={navigateTo}
-        onOpenRules={isAdmin ? () => setIsRulesOpen(true) : undefined}
+        onOpenRules={() => setIsRulesOpen(true)}
       />
 
       <MobileBottomNav currentTab={currentTab} setCurrentTab={setCurrentTab} />
@@ -619,7 +636,7 @@ function MainApp() {
       {showScrollTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-16 lg:bottom-6 right-4 sm:right-6 z-40 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-white hover:bg-zinc-950 text-zinc-900 hover:text-white border border-slate-300 hover:border-zinc-950 transition-colors"
+          className="fixed bottom-16 md:bottom-6 right-4 sm:right-6 z-40 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-white hover:bg-zinc-950 text-zinc-900 hover:text-white border border-slate-300 hover:border-zinc-950 transition-colors"
           aria-label="Scroll to top"
           title="Back to top"
         >
@@ -635,7 +652,6 @@ function MainApp() {
             resource={selectedResource}
             onClose={handleCloseResourceModal}
             onOpenReport={(id, title, type = 'resource') => openReport(id, title, type)}
-            openAuth={() => setIsAuthOpen(true)}
             onNavigate={navigateTo}
           />
         )}
@@ -649,19 +665,8 @@ function MainApp() {
           />
         )}
 
-        {isAuthOpen && (
-          <AuthModal
-            isOpen={isAuthOpen}
-            onClose={() => setIsAuthOpen(false)}
-            onOpenFullPage={() => navigateTo('signin')}
-          />
-        )}
-
-        {isRulesOpen && isAdmin && (
-          <CommunityRulesModal
-            isOpen={isRulesOpen}
-            onClose={() => setIsRulesOpen(false)}
-          />
+        {isRulesOpen && (
+          <CommunityRulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
         )}
 
         {reportState.isOpen && (
@@ -671,10 +676,11 @@ function MainApp() {
             targetId={reportState.targetId}
             targetTitle={reportState.targetTitle}
             targetType={reportState.targetType}
-            openAuth={() => setIsAuthOpen(true)}
           />
         )}
       </Suspense>
+
+      <SupabaseAuthModal onOpenProfile={() => navigateTo('profile')} />
     </div>
   );
 }
@@ -682,13 +688,19 @@ function MainApp() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <DataProvider>
-          <ToastProvider>
-            <MainApp />
-          </ToastProvider>
-        </DataProvider>
-      </AuthProvider>
+      <LocalPrefsProvider>
+        <AuthProvider>
+          <DataProvider>
+            <ToastProvider>
+              <ChatAlertsProvider>
+                <AdGateProvider>
+                  <MainApp />
+                </AdGateProvider>
+              </ChatAlertsProvider>
+            </ToastProvider>
+          </DataProvider>
+        </AuthProvider>
+      </LocalPrefsProvider>
     </ErrorBoundary>
   );
 }

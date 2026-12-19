@@ -17,7 +17,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useToast } from '../context/ToastContext';
 import { Comment } from '../types';
 import { CreateDiscussionModal } from '../components/CreateDiscussionModal';
@@ -27,7 +27,6 @@ import type { NavigateOptions } from '../App';
 import { buildHref } from '../App';
 
 interface CommunityViewProps {
-  openAuth: () => void;
   onOpenReport: (targetId: string, title: string, type: 'discussion' | 'comment') => void;
   onOpenRules: () => void;
   selectedThreadId?: string | null;
@@ -36,13 +35,13 @@ interface CommunityViewProps {
 }
 
 export const CommunityView: React.FC<CommunityViewProps> = ({
-  openAuth,
   onOpenReport,
   onOpenRules,
   selectedThreadId = null,
   onThreadChange,
 }) => {
   const {
+    isAdmin,
     discussions,
     loading,
     likedDiscussionIds,
@@ -53,7 +52,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     updateDiscussion,
     deleteDiscussion,
   } = useData();
-  const { profile, user, isAdmin } = useAuth();
+  const { displayName } = useLocalPrefs();
   const { showToast } = useToast();
 
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(selectedThreadId);
@@ -104,15 +103,11 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
   const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile) {
-      openAuth();
-      return;
-    }
     if (!newCommentText.trim() || !selectedDiscussion) return;
 
     setSubmittingComment(true);
     try {
-      await addComment(selectedDiscussion.id, newCommentText.trim());
+      await addComment(selectedDiscussion.id, newCommentText.trim(), displayName);
       setNewCommentText('');
       showToast('Reply posted.', 'success');
     } catch {
@@ -124,11 +119,6 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
   const handleLikeDiscussion = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!profile) {
-      showToast('Sign in to like discussions.', 'info');
-      openAuth();
-      return;
-    }
     try {
       const liked = await toggleDiscussionLike(id);
       showToast(liked ? 'Discussion liked.' : 'Like removed.', 'info');
@@ -186,8 +176,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
   // Thread Detail View
   if (selectedDiscussion) {
-    const canModifyThread =
-      isAdmin || (Boolean(user) && selectedDiscussion.authorId === user?.uid);
+    const canModifyThread = isAdmin;
     const isLiked = likedDiscussionIds.has(selectedDiscussion.id);
 
     return (
@@ -271,7 +260,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 </>
               )}
 
-              {canModifyThread && (!selectedDiscussion.locked || isAdmin) && (
+              {canModifyThread && (
                 <button
                   onClick={() => {
                     setEditTitle(selectedDiscussion.title);
@@ -420,44 +409,30 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             <h3 className="text-xs font-semibold text-slate-600">
               Leave a reply
             </h3>
-            {profile ? (
-              <form onSubmit={handlePostComment} className="space-y-3">
-                <textarea
-                  value={newCommentText}
-                  onChange={(e) => setNewCommentText(e.target.value)}
-                  placeholder="Write a reply"
-                  rows={3}
-                  maxLength={2000}
-                  className="w-full px-4 py-3 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
-                  required
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500">
-                    Replying as <strong className="text-blue-700">{profile.displayName}</strong>
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={submittingComment || !newCommentText.trim()}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{submittingComment ? 'Sending...' : 'Post Reply'}</span>
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-                <span className="text-xs text-slate-600">
-                  Sign in to join the conversation.
+            <form onSubmit={handlePostComment} className="space-y-3">
+              <textarea
+                value={newCommentText}
+                onChange={(e) => setNewCommentText(e.target.value)}
+                placeholder="Write a reply"
+                rows={3}
+                maxLength={2000}
+                className="w-full px-4 py-3 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 resize-none"
+                required
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  Replying as <strong className="text-blue-700">{displayName}</strong>
                 </span>
                 <button
-                  onClick={openAuth}
-                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors shrink-0"
+                  type="submit"
+                  disabled={submittingComment || !newCommentText.trim()}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
-                  Sign In
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{submittingComment ? 'Sending...' : 'Post Reply'}</span>
                 </button>
               </div>
-            )}
+            </form>
           </div>
         ) : (
           <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
@@ -482,8 +457,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           ) : (
             <div className="space-y-3">
               {comments.map((comment) => {
-                const canDeleteComment =
-                  isAdmin || (Boolean(user) && comment.authorId === user?.uid);
+                const canDeleteComment = isAdmin;
                 return (
                   <div
                     key={comment.id}
@@ -571,20 +545,15 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
         </h1>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          {isAdmin && (
-            <button
-              onClick={onOpenRules}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-zinc-900 font-semibold text-xs transition-colors"
-            >
-              <span>Community Rules</span>
-            </button>
-          )}
+          <button
+            onClick={onOpenRules}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-zinc-900 font-semibold text-xs transition-colors"
+          >
+            <span>Community Rules</span>
+          </button>
 
           <button
-            onClick={() => {
-              if (!profile) openAuth();
-              else setIsCreateModalOpen(true);
-            }}
+            onClick={() => setIsCreateModalOpen(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white font-semibold text-xs transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -643,10 +612,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             Start a discussion topic in this category.
           </p>
           <button
-            onClick={() => {
-              if (!profile) openAuth();
-              else setIsCreateModalOpen(true);
-            }}
+            onClick={() => setIsCreateModalOpen(true)}
             className="px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
           >
             Start First Thread

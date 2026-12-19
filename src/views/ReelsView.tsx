@@ -12,7 +12,6 @@ import {
   Play,
   Pause,
   Trash2,
-  Mail,
   Flag,
   X,
   Upload,
@@ -24,20 +23,18 @@ import {
   Disc3,
   AlertCircle,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { Reel, ReelComment } from '../types';
 import { UserAvatar } from '../components/UserAvatar';
 
 interface ReelsViewProps {
-  openAuth: () => void;
   initialReelId?: string | null;
-  onStartDMWithUser: (target: { uid: string; displayName: string; photoURL?: string }) => void;
   onOpenReport?: (
     targetId: string,
     targetTitle: string,
-    targetType?: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' | 'chat'
+    targetType?: 'resource' | 'discussion' | 'comment' | 'review' | 'reel'
   ) => void;
 }
 
@@ -78,13 +75,12 @@ function formatEta(elapsedMs: number, transferredBytes: number, totalBytes: numb
 }
 
 export const ReelsView: React.FC<ReelsViewProps> = ({
-  openAuth,
   initialReelId = null,
-  onStartDMWithUser,
   onOpenReport,
 }) => {
-  const { user, isAdmin, isVerifiedUser } = useAuth();
+  const { displayName } = useLocalPrefs();
   const {
+    isAdmin,
     reels,
     likedReelIds,
     createReel,
@@ -197,24 +193,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     return () => unsub();
   }, [activeReel?.id, commentsOpen, subscribeReelComments]);
 
-  // Keyboard navigation Up/Down
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isCreateOpen || viewMode !== 'feed') return;
-      const target = e.target as HTMLElement;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((prev) => Math.min(filteredReels.length - 1, prev + 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((prev) => Math.max(0, prev - 1));
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [filteredReels.length, isCreateOpen, viewMode]);
-
   const handleTogglePlay = () => {
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
@@ -225,6 +203,27 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       setPaused(true);
     }
   };
+
+  // Keyboard navigation Up/Down & Space play/pause
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isCreateOpen || viewMode !== 'feed') return;
+      const target = e.target as HTMLElement;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((prev) => Math.min(filteredReels.length - 1, prev + 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((prev) => Math.max(0, prev - 1));
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        handleTogglePlay();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filteredReels.length, isCreateOpen, viewMode]);
 
   const triggerHeartBurst = (clientX: number, clientY: number, container: HTMLElement) => {
     const rect = container.getBoundingClientRect();
@@ -272,15 +271,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   };
 
   const handleLike = async (reel: Reel) => {
-    if (!user) {
-      openAuth();
-      return;
-    }
-    if (!isVerifiedUser) {
-      showToast('Please verify your email to like reels.', 'info');
-      openAuth();
-      return;
-    }
     try {
       await toggleReelLike(reel.id);
     } catch {
@@ -289,11 +279,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   };
 
   const handleToggleSaveReel = (reelId: string) => {
-    if (!user) {
-      showToast('Sign in to save reels to your collection.', 'info');
-      openAuth();
-      return;
-    }
     const exists = savedReelIds.includes(reelId);
     setSavedReelIds((prev) => (exists ? prev.filter((id) => id !== reelId) : [reelId, ...prev]));
     showToast(exists ? 'Removed from Saved Reels.' : 'Saved to your Reels collection.', 'success');
@@ -325,6 +310,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     try {
       const url = await uploadFile(file, 'reels', {
         signal: controller.signal,
+        allowDataUrlFallback: true,
         onProgress: (info) => {
           setUploadProgress(info.percent);
           setUploadEta(formatEta(Date.now() - startedAt, info.transferredBytes, info.totalBytes));
@@ -333,11 +319,11 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       setVideoUrl(url);
       showToast('Video uploaded.', 'success');
     } catch (err: any) {
-      if (err?.name === 'AbortError' || err?.code === 'storage/canceled') {
+      if (err?.name === 'AbortError') {
         showToast('Upload cancelled.', 'info');
       } else {
         showToast(
-          'Storage upload unavailable or stalled. Paste a YouTube Shorts or direct MP4 URL instead.',
+          'Local file upload unavailable or stalled. Paste a YouTube Shorts or direct MP4 URL instead.',
           'error'
         );
       }
@@ -352,15 +338,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
   const handleCreateReel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      openAuth();
-      return;
-    }
-    if (!isVerifiedUser) {
-      showToast('Please verify your email address before posting a reel.', 'info');
-      openAuth();
-      return;
-    }
     if (!title.trim() || !videoUrl.trim()) {
       showToast('Title and video URL are required.', 'error');
       return;
@@ -374,6 +351,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         category,
         videoUrl,
         thumbnailUrl,
+        authorName: displayName,
       });
       showToast('Reel published.', 'success');
       setTitle('');
@@ -394,18 +372,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeReel) return;
-    if (!user) {
-      openAuth();
-      return;
-    }
-    if (!isVerifiedUser) {
-      showToast('Verify your email to post comments.', 'info');
-      openAuth();
-      return;
-    }
     if (!commentText.trim()) return;
     try {
-      await addReelComment(activeReel.id, commentText);
+      await addReelComment(activeReel.id, commentText, displayName);
       setCommentText('');
     } catch {
       showToast('Could not post comment.', 'error');
@@ -468,18 +437,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              if (!user) {
-                openAuth();
-                return;
-              }
-              if (!isVerifiedUser) {
-                showToast('Verify your email to publish a reel.', 'info');
-                openAuth();
-                return;
-              }
-              setIsCreateOpen(true);
-            }}
+            onClick={() => setIsCreateOpen(true)}
             className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -576,7 +534,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
           {categoryFilter !== 'Saved' && (
             <button
               type="button"
-              onClick={() => (user ? setIsCreateOpen(true) : openAuth())}
+              onClick={() => setIsCreateOpen(true)}
               className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <Plus className="w-4 h-4" />
@@ -669,7 +627,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               <div
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
-                className="relative w-full max-w-[355px] sm:max-w-[395px] aspect-[9/16] rounded-lg overflow-hidden border border-slate-300 bg-zinc-950 shadow-sm select-none"
+                className="relative w-full max-w-[355px] sm:max-w-[395px] aspect-[9/16] max-h-[calc(100dvh-11rem)] rounded-lg overflow-hidden border border-slate-300 bg-zinc-950 shadow-sm select-none"
               >
                 {(() => {
                   const ytEmbed = getYouTubeEmbedUrl(activeReel.videoUrl);
@@ -776,7 +734,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 })()}
 
                 {/* Right Overlay Action Column */}
-                <div className="absolute right-2.5 bottom-4 z-20 flex flex-col items-center gap-3">
+                <div className="absolute right-2.5 bottom-4 z-20 flex flex-col items-center gap-3 max-h-[calc(100%-3.5rem)] overflow-y-auto no-scrollbar">
                   <button
                     type="button"
                     onClick={() => handleLike(activeReel)}
@@ -849,25 +807,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     <Share2 className="w-4 h-4" />
                   </button>
 
-                  {user && activeReel.authorId !== user.uid && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onStartDMWithUser({
-                          uid: activeReel.authorId,
-                          displayName: activeReel.authorName,
-                          photoURL: activeReel.authorAvatar,
-                        })
-                      }
-                      className="w-10 h-10 rounded-full bg-black/70 hover:bg-blue-700 border border-white/20 flex items-center justify-center text-white transition-colors"
-                      title={`Message ${activeReel.authorName}`}
-                      aria-label={`Message ${activeReel.authorName}`}
-                    >
-                      <Mail className="w-4 h-4" />
-                    </button>
-                  )}
-
-                  {onOpenReport && user && activeReel.authorId !== user.uid && (
+                  {onOpenReport && (
                     <button
                       type="button"
                       onClick={() => onOpenReport(activeReel.id, activeReel.title, 'reel')}
@@ -878,7 +818,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     </button>
                   )}
 
-                  {(isAdmin || (user && activeReel.authorId === user.uid)) && (
+                  {isAdmin && (
                     <button
                       type="button"
                       onClick={() => handleDeleteReel(activeReel.id)}
@@ -921,21 +861,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           <p className="text-xs font-bold text-white truncate">
                             {activeReel.authorName}
                           </p>
-                          {user && activeReel.authorId !== user.uid && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onStartDMWithUser({
-                                  uid: activeReel.authorId,
-                                  displayName: activeReel.authorName,
-                                  photoURL: activeReel.authorAvatar,
-                                })
-                              }
-                              className="px-2 py-0.5 rounded border border-white/35 bg-white/10 hover:bg-white/25 text-xs font-semibold text-white transition-colors"
-                            >
-                              Message
-                            </button>
-                          )}
                         </div>
                         <p className="text-xs text-zinc-300 tabular-nums">
                           {activeReel.viewsCount || 0} views
@@ -1042,7 +967,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     </p>
                   ) : (
                     comments.map((cmt) => {
-                      const canDel = isAdmin || (user && cmt.authorId === user.uid);
                       return (
                         <div
                           key={cmt.id}
@@ -1063,7 +987,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                                 <span className="text-xs font-mono text-slate-500 tabular-nums">
                                   {new Date(cmt.createdAt).toLocaleDateString()}
                                 </span>
-                                {canDel && (
+                                {isAdmin && (
                                   <button
                                     type="button"
                                     onClick={() => deleteReelComment(activeReel.id, cmt.id)}
@@ -1090,7 +1014,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     type="text"
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder={user ? 'Add a comment' : 'Sign in to comment'}
+                    placeholder="Add a comment"
                     maxLength={500}
                     className="flex-1 min-h-[40px] px-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
                   />
@@ -1159,15 +1083,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       {/* Post Reel Modal */}
       {isCreateOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50"
           onClick={() => setIsCreateOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-lg border border-slate-200 bg-white text-zinc-950 overflow-hidden shadow-lg"
+            className="w-full max-w-lg max-h-[92dvh] rounded-lg border border-slate-200 bg-white text-zinc-950 flex flex-col overflow-hidden shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1 w-full bg-blue-700" />
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+            <div className="shrink-0 h-1 w-full bg-blue-700" />
+            <div className="shrink-0 p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-base font-bold text-zinc-950">
                   Publish New Reel
@@ -1185,7 +1109,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleCreateReel} className="p-5 space-y-4">
+            <form onSubmit={handleCreateReel} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1225,11 +1149,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 </label>
                 <div className="flex gap-2">
                   <input
-                    type="url"
+                    type="text"
                     value={videoUrl}
                     onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="https://youtube.com/shorts/id or clip.mp4"
-                    maxLength={1500}
+                    placeholder="https://youtube.com/shorts/id or /files/reels/clip.mp4"
                     required
                     className="flex-1 min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                   />
@@ -1275,11 +1198,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   Cover Thumbnail URL (Optional)
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   value={thumbnailUrl}
                   onChange={(e) => setThumbnailUrl(e.target.value)}
                   placeholder="Optional poster image URL"
-                  maxLength={1500}
                   className="w-full min-h-[40px] px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                 />
               </div>

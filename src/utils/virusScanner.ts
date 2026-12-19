@@ -478,6 +478,49 @@ const SIGNATURE_RULES: SignatureRule[] = [
   },
 ];
 
+export interface SuspiciousLineMatch {
+  ruleId: string;
+  title: string;
+  severity: ThreatSeverity;
+}
+
+const LINE_SUSPICIOUS_URL_REGEX =
+  /https?:\/\/(?:pastebin\.com|hastebin|ngrok|trycloudflare|iplogger|grabify|duckdns|no-ip|transfer\.sh|anonfiles|paste\.ee|\d{1,3}(?:\.\d{1,3}){3})/i;
+
+export function matchSuspiciousLine(line: string): SuspiciousLineMatch | null {
+  if (!line || line.trim().length < 4) return null;
+  let bestMatch: SuspiciousLineMatch | null = null;
+  const severityRank: Record<ThreatSeverity, number> = {
+    critical: 4,
+    high: 3,
+    medium: 2,
+    low: 1,
+  };
+
+  for (const rule of SIGNATURE_RULES) {
+    if (rule.pattern.test(line)) {
+      if (!bestMatch || severityRank[rule.severity] > severityRank[bestMatch.severity]) {
+        bestMatch = {
+          ruleId: rule.id,
+          title: rule.title,
+          severity: rule.severity,
+        };
+      }
+      if (rule.severity === 'critical') return bestMatch;
+    }
+  }
+
+  if (!bestMatch && LINE_SUSPICIOUS_URL_REGEX.test(line)) {
+    return {
+      ruleId: 'SUSPICIOUS-IOC',
+      title: 'Suspicious Network Endpoint / Raw IP URL',
+      severity: 'medium',
+    };
+  }
+
+  return bestMatch;
+}
+
 const DANGEROUS_ANDROID_PERMISSIONS = [
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
@@ -2603,4 +2646,31 @@ export async function analyzeFileForMalware(file: File): Promise<ScanReport> {
     capabilityCorpus: capabilityChunks.join('\n'),
     startedAt,
   });
+}
+
+export function formatDecompiledBundle(
+  report: Pick<ScanReport, 'fileName' | 'detectedType' | 'verdict' | 'sha256' | 'md5'>,
+  entries: DecompiledEntry[]
+): string {
+  const header = [
+    `// =========================================================================`,
+    `// OBSIDIUSS HUB — DECOMPILED & AUDITED SOURCE BUNDLE`,
+    `// Artifact : ${report.fileName} (${report.detectedType})`,
+    `// Verdict  : ${report.verdict}`,
+    `// SHA-256  : ${report.sha256}`,
+    `// MD5      : ${report.md5}`,
+    `// Files    : ${entries.length}`,
+    `// Scanned  : obsidiuss.bond`,
+    `// =========================================================================`,
+    '',
+  ].join('\n');
+
+  const body = entries
+    .map((entry) => {
+      const divider = `// ----- [FILE: ${entry.path} | kind=${entry.kind} | flags=${entry.findingsCount}] -----`;
+      return `${divider}\n${entry.decompiledSource || '// Empty or non-printable entry'}`;
+    })
+    .join('\n\n');
+
+  return `${header}${body}\n`;
 }

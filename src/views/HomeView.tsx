@@ -7,17 +7,18 @@ import {
   FolderGit2,
   Github,
   Plus,
+  ShieldCheck,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
 import { Resource } from '../types';
 import type { NavigateOptions } from '../App';
+import { isAdminUploadedResource } from '../utils/resourceFilters';
+import { useAdGate, triggerAnchorDownload } from '../context/AdGateContext';
 
 interface HomeViewProps {
   setCurrentTab: (tab: string) => void;
   onNavigate?: (tab: string, options?: NavigateOptions) => void;
   onSelectResource: (resource: Resource) => void;
-  openAuth: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -25,8 +26,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
   onSelectResource,
 }) => {
-  const { resources, projects, announcements, loading } = useData();
-  const { isAdmin } = useAuth();
+  const { resources: allResources, projects, announcements, loading, isAdmin } = useData();
+  const { requestDownload } = useAdGate();
+  const resources = allResources.filter(isAdminUploadedResource);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const navigate = (tab: string, options?: NavigateOptions) => {
@@ -68,29 +70,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="bg-white pb-12 sm:pb-16">
-      {/* Ultra-Classic Editorial Hero */}
-      <section className="border-b border-slate-200 bg-gradient-to-b from-slate-50/50 to-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
+      {/* Classic Editorial Hero */}
+      <section className="border-b border-slate-200 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className={spotlightResource ? 'lg:col-span-7 space-y-6' : 'lg:col-span-9 space-y-6'}>
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-800 text-xs font-mono font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-700" />
-                <span>OFFICIAL RELEASE HUB · OBSIDIUSS</span>
-              </div>
+            <div className={spotlightResource ? 'lg:col-span-7 space-y-5' : 'lg:col-span-9 space-y-5'}>
+              <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-blue-700">
+                OBSIDIUSS HUB
+              </p>
 
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.1] [text-wrap:balance]">
-                High-Performance Software, Client Builds &amp; Tools.
+                Verified Software, Mods &amp; Community Uploads
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 max-w-xl leading-relaxed">
-                Curated software distributions, verified game client optimizations, and open-source development packages by Obsidiuss. Clean, standalone, and tested.
+                Standalone releases, game client builds, developer tools, and public community uploads — reviewed for integrity with direct links and SHA-256 verification.
               </p>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 pt-1">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => navigate('resources')}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shadow-sm"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   <span>Browse Downloads</span>
@@ -98,27 +99,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => navigate('projects')}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
+                  onClick={() => navigate('uploads')}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-white hover:bg-slate-50 border border-slate-300 hover:border-zinc-950 text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  <span>Explore Projects</span>
+                  <span>Public Uploads</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('scanner')}
+                  className="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-slate-700 hover:text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>Scan &amp; Verify</span>
                 </button>
               </div>
 
-              {/* Clean Metric Indicators */}
-              <div className="pt-2 flex flex-wrap items-center gap-5 sm:gap-7 text-xs text-slate-500 font-mono">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-zinc-900 font-semibold">{resources.length} Verified Releases</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" />
-                  <span className="text-zinc-900 font-semibold">{projects.length} Active Projects</span>
-                </div>
-                <div className="text-slate-400 hidden sm:block">
-                  Direct links · Verified builds
-                </div>
+              <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono">
+                <span className="text-zinc-950 font-semibold tabular-nums">{resources.length} releases</span>
+                <span className="text-slate-300" aria-hidden="true">|</span>
+                <span className="text-zinc-950 font-semibold tabular-nums">{projects.length} projects</span>
+                <span className="text-slate-300 hidden sm:inline" aria-hidden="true">|</span>
+                <span className="text-slate-500 hidden sm:inline">Direct links &amp; SHA-256 verification</span>
               </div>
             </div>
 
@@ -212,14 +215,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
         ) : displayResources.length === 0 ? (
           <div className="py-10 border border-slate-200 rounded-md text-center space-y-3">
             <p className="text-sm text-slate-600">No releases in this category yet.</p>
-            {isAdmin && (
+            {isAdmin ? (
               <button
                 type="button"
-                onClick={() => setCurrentTab('admin')}
+                onClick={() => navigate('admin')}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Publish Release</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('resources')}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Browse Downloads</span>
               </button>
             )}
           </div>
@@ -300,9 +312,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
 
                     <div className="p-5 space-y-1.5">
-                      <p className="text-xs font-mono font-medium text-blue-700 tabular-nums">
-                        {res.category} · {res.version}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-mono font-medium text-blue-700 tabular-nums truncate">
+                          {res.category} · {res.version}
+                        </p>
+                        {(res.scanVerdict === 'CLEAN' || res.scanVerdict === 'LOW_RISK') && (
+                          <span className="inline-flex items-center gap-1 text-emerald-700 text-[11px] font-mono font-semibold shrink-0">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Verified</span>
+                          </span>
+                        )}
+                      </div>
                       <h3 className="font-display text-base font-bold text-zinc-950 group-hover:text-blue-700 transition-colors line-clamp-1">
                         {res.title}
                       </h3>
@@ -363,7 +383,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {isAdmin && (
               <button
                 type="button"
-                onClick={() => setCurrentTab('admin')}
+                onClick={() => navigate('admin')}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -414,15 +434,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
 
                     {proj.downloadUrl ? (
-                      <a
-                        href={proj.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestDownload(proj.title, () =>
+                            triggerAnchorDownload(proj.downloadUrl!)
+                          )
+                        }
                         className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download</span>
-                      </a>
+                      </button>
                     ) : proj.demoUrl ? (
                       <a
                         href={proj.demoUrl}
@@ -501,15 +524,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
 
                     {proj.downloadUrl ? (
-                      <a
-                        href={proj.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestDownload(proj.title, () =>
+                            triggerAnchorDownload(proj.downloadUrl!)
+                          )
+                        }
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download</span>
-                      </a>
+                      </button>
                     ) : proj.demoUrl ? (
                       <a
                         href={proj.demoUrl}
@@ -556,6 +582,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </section>
       )}
+      {/* Public Uploads Callout Strip */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14">
+        <div className="border-t border-b border-slate-200 py-5 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <p className="text-xs font-mono uppercase tracking-wider text-blue-700 font-semibold">
+              Community Uploads
+            </p>
+            <h3 className="font-display text-base sm:text-lg font-bold text-zinc-950">
+              Share, Like &amp; Save Public Uploads
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Sign in to publish software, mods, source code, and files, bookmark favorites, and manage them from your profile.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('uploads')}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>Browse Uploads</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('profile')}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-sm border border-slate-300 bg-white hover:border-zinc-950 text-zinc-950 text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>My Profile</span>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

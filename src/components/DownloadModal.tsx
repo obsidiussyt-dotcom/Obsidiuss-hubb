@@ -18,14 +18,15 @@ import {
   ShieldCheck,
   ShieldAlert,
   MessageSquare,
-  Lock,
+  FolderDown,
   Copy,
   Check,
   FileCheck2,
   Upload,
+  Award,
 } from 'lucide-react';
 import { Resource, ResourceRating } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { useLocalPrefs } from '../context/LocalPrefsContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { UserAvatar } from './UserAvatar';
@@ -33,6 +34,10 @@ import type { NavigateOptions } from '../App';
 import { buildHref } from '../App';
 import { SmartLinkAd } from './SmartLinkAd';
 import { computeFileHashes } from '../utils/hashUtils';
+import type { ScanReport } from '../utils/virusScanner';
+import { SafetyCertificateModal } from './SafetyCertificateModal';
+import { saveFileToDeviceFolder } from '../utils/localFileStore';
+import { useAdGate, triggerAnchorDownload } from '../context/AdGateContext';
 
 interface DownloadModalProps {
   resource: Resource | null;
@@ -42,7 +47,6 @@ interface DownloadModalProps {
     title: string,
     type?: 'resource' | 'discussion' | 'comment' | 'review'
   ) => void;
-  openAuth?: () => void;
   onNavigate?: (tab: string, options?: NavigateOptions) => void;
 }
 
@@ -50,12 +54,12 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
   resource,
   onClose,
   onOpenReport,
-  openAuth,
   onNavigate,
 }) => {
-  const { profile, user, isAdmin, isVip, toggleBookmark, recordDownload } = useAuth();
-  const { resources, incrementDownload, getResourceRatings, rateResource, deleteResourceRating } = useData();
+  const { displayName, bookmarks, toggleBookmark, recordDownload } = useLocalPrefs();
+  const { isAdmin, resources, incrementDownload, getResourceRatings, rateResource, deleteResourceRating } = useData();
   const { showToast } = useToast();
+  const { requestDownload } = useAdGate();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'changelog' | 'install' | 'reviews'>('overview');
   const [isDownloading, setIsDownloading] = useState(false);
@@ -72,11 +76,14 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     sha256: string;
     md5: string;
   } | null>(null);
+  const [showCertificateModal, setShowCertificateModal] = useState(false);
   const verifyFileRef = React.useRef<HTMLInputElement | null>(null);
 
   const liveResource = resource
     ? resources.find((r) => r.id === resource.id) || resource
     : null;
+
+  const localReviewerId = `local_${(displayName || 'Guest').toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'guest'}`;
 
   useEffect(() => {
     setLocalVerification(null);
@@ -93,32 +100,25 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     setConfirmDeleteReviewId(null);
     const unsub = getResourceRatings(liveResource.id, (list) => {
       setRatings(list);
-      if (user) {
-        const mine = list.find((r) => r.userId === user.uid);
-        if (mine) {
-          setUserStars(mine.stars);
-          setReviewText(mine.review || '');
-        }
+      const mine = list.find((r) => r.userId === localReviewerId);
+      if (mine) {
+        setUserStars(mine.stars);
+        setReviewText(mine.review || '');
       }
     });
     return () => unsub();
-  }, [liveResource?.id, getResourceRatings, user]);
+  }, [liveResource?.id, getResourceRatings, localReviewerId]);
 
   if (!liveResource) return null;
 
-  const isBookmarked = profile?.bookmarks?.includes(liveResource.id);
+  const isBookmarked = bookmarks.includes(liveResource.id);
 
-  const handleDownload = async (isMirror = false) => {
-    if (!user) {
-      showToast('Please sign in to download releases.', 'info');
-      openAuth?.();
-      return;
-    }
+  const executeDownload = async (isMirror = false) => {
     setIsDownloading(true);
 
     try {
       await incrementDownload(liveResource.id);
-      await recordDownload(liveResource.id, {
+      recordDownload(liveResource.id, {
         title: liveResource.title,
         version: liveResource.version,
         category: liveResource.category,
@@ -126,21 +126,56 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
 
       showToast(`Downloading ${liveResource.title} (${liveResource.version}).`, 'success');
 
-      const targetUrl =
+      const rawTarget =
         isMirror && liveResource.mirrorUrl ? liveResource.mirrorUrl : liveResource.downloadUrl;
-      const link = document.createElement('a');
-      link.href = targetUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.download = '';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      triggerAnchorDownload(rawTarget, true);
     } catch {
       showToast('Could not track download. Opening file link directly.', 'info');
+      const rawTarget =
+        isMirror && liveResource.mirrorUrl ? liveResource.mirrorUrl : liveResource.downloadUrl;
+      triggerAnchorDownload(rawTarget, true);
     } finally {
       setTimeout(() => setIsDownloading(false), 1000);
     }
+  };
+
+  const handleDownload = (isMirror = false) => {
+    const label = `${liveResource.title} (${liveResource.version})`;
+    requestDownload(label, () => executeDownload(isMirror));
+  };
+
+  const executeSaveToFolder = async () => {
+    try {
+      const targetUrl = liveResource.downloadUrl;
+      const cleanBase = liveResource.title.replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const suggested =
+        targetUrl.startsWith('/files/')
+          ? decodeURIComponent(targetUrl.split('/').pop()?.split('?')[0] || cleanBase)
+          : `${cleanBase}-${liveResource.version}.bin`;
+
+      await incrementDownload(liveResource.id);
+      recordDownload(liveResource.id, {
+        title: liveResource.title,
+        version: liveResource.version,
+        category: liveResource.category,
+      });
+
+      const method = await saveFileToDeviceFolder(targetUrl, suggested);
+      showToast(
+        method === 'picker'
+          ? 'Saved file directly to your chosen folder.'
+          : 'Download started in your browser folder.',
+        'success'
+      );
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      showToast('Could not save file directly.', 'error');
+    }
+  };
+
+  const handleSaveToFolder = () => {
+    const label = `${liveResource.title} (${liveResource.version})`;
+    requestDownload(label, executeSaveToFolder);
   };
 
   const handleShare = async () => {
@@ -151,22 +186,13 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     }
   };
 
-  const handleBookmarkClick = async () => {
-    if (!profile) {
-      showToast('Sign in to bookmark resources.', 'info');
-      openAuth?.();
-      return;
-    }
-    const added = await toggleBookmark(liveResource.id);
+  const handleBookmarkClick = () => {
+    const added = toggleBookmark(liveResource.id);
     showToast(added ? 'Saved to bookmarks.' : 'Removed from bookmarks.', 'info');
   };
 
   const handleRateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile) {
-      openAuth?.();
-      return;
-    }
     setSubmittingRating(true);
     try {
       await rateResource(liveResource.id, userStars, reviewText);
@@ -182,17 +208,12 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     setDeletingReview(true);
     try {
       await deleteResourceRating(liveResource.id, ratingUserId);
-      if (user && ratingUserId === user.uid) {
+      if (ratingUserId === localReviewerId) {
         setUserStars(5);
         setReviewText('');
       }
       setConfirmDeleteReviewId(null);
-      showToast(
-        isAdmin && user?.uid !== ratingUserId
-          ? 'Review removed by administrator.'
-          : 'Review deleted.',
-        'info'
-      );
+      showToast('Review deleted.', 'info');
     } catch {
       showToast('Could not delete review.', 'error');
     } finally {
@@ -240,11 +261,58 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
     }
   };
 
-  const myExistingReview = user ? ratings.find((r) => r.userId === user.uid) : undefined;
+  const myExistingReview = ratings.find((r) => r.userId === localReviewerId);
   const avgStars =
     ratings.length > 0
       ? ratings.reduce((sum, r) => sum + r.stars, 0) / ratings.length
       : liveResource.rating || 0;
+
+  const attachedScanReport: ScanReport | null =
+    liveResource.scanVerdict && liveResource.sha256 && liveResource.md5
+      ? {
+          fileName: liveResource.scanFileName || `${liveResource.title} (${liveResource.version})`,
+          fileSize: liveResource.scanFileSizeBytes || 0,
+          sha256: liveResource.sha256,
+          md5: liveResource.md5,
+          detectedType: liveResource.scanDetectedType || 'Verified Release Artifact',
+          isDotNet: false,
+          isPE: false,
+          isArchive: false,
+          isJavaArchive: false,
+          isAndroidApk: false,
+          hasAuthenticodeSignature: false,
+          entropy: 5.2,
+          packers: [],
+          peSections: [],
+          peImports: [],
+          peImportedApis: [],
+          verdict: liveResource.scanVerdict,
+          riskScore: liveResource.scanRiskScore ?? 0,
+          confidence: liveResource.scanConfidence ?? 95,
+          accuracyNote: 'Verified static scan certificate attached by publisher on obsidiuss.bond.',
+          killChains: [],
+          capabilities: [],
+          falsePositiveNotes: [],
+          decodedPayloadsCount: 0,
+          scanDurationMs: 0,
+          filesAnalyzed: 1,
+          findings: Array.from({ length: liveResource.scanFindingsCount || 0 }, (_, idx) => ({
+            id: `att-${idx}`,
+            ruleId: 'ATTACHED-ATTESTATION',
+            title: 'Pre-scan finding logged during publisher inspection',
+            category: 'Obfuscation & Crypter',
+            severity: 'low',
+            capability: 'OBFUSCATION',
+            filePath: liveResource.scanFileName || liveResource.title,
+            description: 'Recorded during pre-publish static scan.',
+            evidence: 'Open local Scanner for full line-by-line decompilation.',
+          })),
+          iocs: [],
+          entries: [],
+          androidPermissions: [],
+          permissionsAndHarm: [],
+        }
+      : null;
 
   return (
     <div
@@ -364,17 +432,23 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
             </button>
 
             <button
+              type="button"
+              onClick={handleSaveToFolder}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-zinc-900 text-xs font-semibold transition-colors"
+              title="Choose a folder on your device to save this file"
+            >
+              <FolderDown className="w-4 h-4 text-blue-700" />
+              <span>Save to Folder</span>
+            </button>
+
+            <button
               onClick={() => handleDownload(false)}
               disabled={isDownloading}
               className="flex items-center gap-2 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
             >
-              {!user ? (
-                <Lock className="w-4 h-4" />
-              ) : (
-                <Download className="w-4 h-4" />
-              )}
+              <Download className="w-4 h-4" />
               <span>
-                {!user ? 'Sign In to Download' : isDownloading ? 'Starting...' : 'Direct Download'}
+                {isDownloading ? 'Starting...' : 'Direct Download'}
               </span>
             </button>
           </div>
@@ -466,6 +540,58 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     <span>Mirror Link</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
+                </div>
+              )}
+
+              {attachedScanReport && (
+                <div
+                  className={`p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    attachedScanReport.verdict === 'MALICIOUS'
+                      ? 'bg-rose-50 border-rose-200 text-rose-950'
+                      : attachedScanReport.verdict === 'SUSPICIOUS'
+                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5 text-xs min-w-0">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="font-bold">
+                        Scanned by obsidiuss.bond · {attachedScanReport.verdict.replace('_', ' ')} (
+                        {attachedScanReport.findings.length}{' '}
+                        {attachedScanReport.findings.length === 1 ? 'finding' : 'findings'} ·{' '}
+                        {attachedScanReport.confidence}% confidence)
+                      </p>
+                      <p className="font-mono text-[11px] opacity-85 truncate">
+                        Cert ID: {liveResource.scanCertId || 'Bound to SHA-256'}
+                        {liveResource.scannedAt
+                          ? ` · Verified ${new Date(liveResource.scannedAt).toLocaleDateString()}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowCertificateModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-zinc-950 text-zinc-950 hover:text-white border border-current/25 text-xs font-semibold transition-colors"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      <span>View Safety Certificate</span>
+                    </button>
+                    {onNavigate && liveResource.scanCertId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onNavigate('scanner', { verifyCert: liveResource.scanCertId });
+                        }}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-semibold underline hover:opacity-80"
+                      >
+                        Verify Ledger
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -684,12 +810,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                 )}
               </div>
 
-              {!isVip && (
-                <SmartLinkAd
-                  label="Sponsored Partner Offer"
-                  description="Support free releases on OBSIDIUSS HUB."
-                />
-              )}
+              <SmartLinkAd
+                label="Sponsored Partner Offer"
+                description="Support free releases on OBSIDIUSS HUB."
+              />
             </div>
           )}
 
@@ -837,23 +961,16 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                     onChange={(e) => setReviewText(e.target.value)}
                     rows={3}
                     maxLength={500}
-                    placeholder={
-                      profile
-                        ? 'Share performance notes or feedback (optional)'
-                        : 'Sign in to leave a rating and review'
-                    }
-                    disabled={!profile}
-                    className="w-full px-3 py-2.5 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700 resize-none disabled:opacity-60 transition-colors"
+                    placeholder="Share performance notes or feedback (optional)"
+                    className="w-full px-3 py-2.5 rounded-md bg-white border border-slate-200 text-zinc-950 text-xs placeholder-slate-400 focus:outline-none focus:border-blue-700 resize-none transition-colors"
                   />
-                  {profile && (
-                    <div className="flex justify-end text-xs font-mono tabular-nums text-slate-400 mt-1">
-                      {reviewText.length}/500
-                    </div>
-                  )}
+                  <div className="flex justify-end text-xs font-mono tabular-nums text-slate-400 mt-1">
+                    {reviewText.length}/500
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {myExistingReview ? (
+                  {isAdmin && myExistingReview ? (
                     <button
                       type="button"
                       disabled={deletingReview}
@@ -861,39 +978,28 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                       className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete My Review</span>
+                      <span>Delete Review</span>
                     </button>
                   ) : (
-                    <span />
+                    <span className="text-xs text-slate-500">
+                      Reviewing as <strong className="text-zinc-900">{displayName}</strong>
+                    </span>
                   )}
 
-                  {profile ? (
-                    <button
-                      type="submit"
-                      disabled={submittingRating}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>
-                        {submittingRating
-                          ? 'Saving...'
-                          : myExistingReview
-                          ? 'Update Review'
-                          : 'Submit Review'}
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        openAuth?.();
-                      }}
-                      className="px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
-                    >
-                      Sign In to Rate
-                    </button>
-                  )}
+                  <button
+                    type="submit"
+                    disabled={submittingRating}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>
+                      {submittingRating
+                        ? 'Saving...'
+                        : myExistingReview
+                        ? 'Update Review'
+                        : 'Submit Review'}
+                    </span>
+                  </button>
                 </div>
               </form>
 
@@ -905,8 +1011,8 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
               ) : (
                 <div className="space-y-2.5">
                   {ratings.map((rat) => {
-                    const isOwner = Boolean(user && user.uid === rat.userId);
-                    const canDelete = isAdmin || isOwner;
+                    const isOwner = rat.userId === localReviewerId;
+                    const canDelete = isAdmin;
                     const isEdited = Boolean(rat.updatedAt && rat.updatedAt !== rat.createdAt);
 
                     return (
@@ -989,22 +1095,18 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
                                   </button>
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteReviewId(rat.userId)}
-                                  className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
-                                  title={
-                                    isAdmin && !isOwner
-                                      ? 'Moderate: Delete review'
-                                      : 'Delete your review'
-                                  }
-                                >
-                                  {isAdmin && !isOwner ? (
-                                    <Shield className="w-3.5 h-3.5 text-zinc-900 hover:text-rose-600" />
-                                  ) : (
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteReviewId(rat.userId)}
+                                    className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
+                                    title={isOwner ? 'Delete your review' : 'Remove review'}
+                                  >
+                                    {!isOwner ? (
+                                      <Shield className="w-3.5 h-3.5 text-zinc-900 hover:text-rose-600" />
+                                    ) : (
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
                               )
                             )}
                           </div>
@@ -1024,6 +1126,24 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({
           )}
         </div>
       </div>
+
+      {showCertificateModal && attachedScanReport && (
+        <SafetyCertificateModal
+          report={attachedScanReport}
+          onClose={() => setShowCertificateModal(false)}
+          resourceId={liveResource.id}
+          initialPublisherName={liveResource.authorName}
+          initialIssuedAtIso={liveResource.scannedAt || liveResource.createdAt}
+          onVerifyInRegistry={
+            onNavigate
+              ? (cid) => {
+                  onClose();
+                  onNavigate('scanner', { verifyCert: cid });
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 };

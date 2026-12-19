@@ -26,11 +26,38 @@ export interface Resource {
   requirements?: string;
   sha256?: string;
   md5?: string;
+  scanVerdict?: 'CLEAN' | 'LOW_RISK' | 'SUSPICIOUS' | 'MALICIOUS';
+  scanCertId?: string;
+  scanRiskScore?: number;
+  scanConfidence?: number;
+  scanFindingsCount?: number;
+  scanDetectedType?: string;
+  scanFileName?: string;
+  scanFileSizeBytes?: number;
+  scannedAt?: string;
   tags: string[];
   authorId: string;
   authorName: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface PublicCertificateRecord {
+  certId: string;
+  fileName: string;
+  fileSize: number;
+  detectedType: string;
+  verdict: 'CLEAN' | 'LOW_RISK' | 'SUSPICIOUS' | 'MALICIOUS';
+  riskScore: number;
+  confidence: number;
+  findingsCount: number;
+  filesAnalyzed: number;
+  sha256: string;
+  md5: string;
+  publisherName: string;
+  issuerId?: string;
+  issuedAt: string;
+  resourceId?: string;
 }
 
 export interface ResourceRating {
@@ -123,69 +150,6 @@ export interface DownloadActivityItem {
   downloadedAt: string;
 }
 
-export interface UserProfile {
-  uid: string;
-  displayName: string;
-  email: string;
-  photoURL?: string;
-  role: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
-  bio?: string;
-  discordHandle?: string;
-  youtubeHandle?: string;
-  downloadsCount: number;
-  joinedAt: string;
-  updatedAt?: string;
-  bookmarks: string[];
-  downloadActivity?: DownloadActivityItem[];
-}
-
-export interface PublicProfile {
-  uid: string;
-  displayName: string;
-  photoURL?: string;
-  role: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
-  bio?: string;
-  discordHandle?: string;
-  youtubeHandle?: string;
-  updatedAt?: string;
-}
-
-export type ChatChannelId = 'general' | 'minecraft-dev' | 'android-hub' | 'help-desk';
-
-export interface ChatMessage {
-  id: string;
-  channelId: ChatChannelId;
-  senderId: string;
-  senderName: string;
-  senderAvatar?: string;
-  senderRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
-  content: string;
-  replyToId?: string;
-  replyToPreview?: string;
-  createdAt: string;
-}
-
-export interface DMThread {
-  id: string;
-  participantIds: string[];
-  participantNames: Record<string, string>;
-  participantAvatars: Record<string, string>;
-  lastMessage?: string;
-  lastSenderId?: string;
-  lastMessageAt?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
-
-export interface DMMessage {
-  id: string;
-  threadId: string;
-  senderId: string;
-  senderName: string;
-  content: string;
-  createdAt: string;
-}
-
 export interface Reel {
   id: string;
   title: string;
@@ -196,7 +160,7 @@ export interface Reel {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Admin' | 'Creator' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   likesCount: number;
   commentsCount: number;
   viewsCount: number;
@@ -211,7 +175,7 @@ export interface ReelComment {
   authorId: string;
   authorName: string;
   authorAvatar?: string;
-  authorRole: 'Creator' | 'Admin' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
+  authorRole: 'Admin' | 'Creator' | 'Developer' | 'VIP' | 'Moderator' | 'Member';
   content: string;
   createdAt: string;
 }
@@ -229,7 +193,7 @@ export interface FeedbackMessage {
 
 export interface ModerationReport {
   id: string;
-  targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' | 'chat';
+  targetType: 'resource' | 'discussion' | 'comment' | 'review' | 'reel';
   targetId: string;
   reason: string;
   details?: string;
@@ -239,40 +203,168 @@ export interface ModerationReport {
   updatedAt?: string;
 }
 
-export interface SiteAnalytics {
-  totalVisits: number;
-  updatedAt?: string;
-}
-
-export interface AdminRecord {
-  uid: string;
-  email: string;
-  role: 'Creator' | 'Admin';
-  active?: boolean;
-  addedBy?: string;
-  addedAt?: string;
-  updatedAt?: string;
-}
-
-export interface AdminAuditLog {
-  id: string;
-  actorId: string;
-  actorEmail: string;
-  actorName?: string;
-  action: string;
-  targetType:
-    | 'resource'
-    | 'project'
-    | 'announcement'
-    | 'category'
-    | 'user'
-    | 'admin'
-    | 'moderation'
-    | 'feedback'
-    | 'reel'
-    | 'chat'
-    | 'security';
-  targetId?: string;
-  details?: string;
+export interface StoredFileItem {
+  name: string;
+  originalName: string;
+  folder: 'resources' | 'images' | 'reels' | 'vault' | string;
+  url: string;
+  size: number;
+  sha256?: string;
+  md5?: string;
   createdAt: string;
+  source: 'disk' | 'browser';
+  storageBackend?: 'disk' | 'supabase';
+  supabaseError?: string;
+}
+
+export interface HubBackupData {
+  resources: Resource[];
+  projects: Project[];
+  announcements: Announcement[];
+  discussions: Discussion[];
+  comments: Record<string, Comment[]>;
+  categories: CategoryItem[];
+  reels: Reel[];
+  reelComments: Record<string, ReelComment[]>;
+  ratings: Record<string, ResourceRating[]>;
+  feedback: FeedbackMessage[];
+  reports: ModerationReport[];
+  certificates: Record<string, PublicCertificateRecord>;
+  siteVisits: number;
+}
+
+export type UploadCategory =
+  | 'minecraft'
+  | 'android'
+  | 'pc-software'
+  | 'source-code'
+  | 'dev-tools'
+  | 'tutorials'
+  | 'files'
+  | 'other';
+
+export type UploadStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PublicUpload {
+  id: string;
+  userId: string;
+  title: string;
+  description: string;
+  category: UploadCategory;
+  version: string;
+  downloadUrl: string;
+  thumbnailUrl: string;
+  fileSize: string;
+  sha256: string;
+  tags: string[];
+  ownerName: string;
+  scanVerdict?: 'CLEAN' | 'LOW_RISK' | 'SUSPICIOUS' | 'MALICIOUS' | null;
+  scanRiskScore?: number | null;
+  downloadsCount: number;
+  status: UploadStatus;
+  featured: boolean;
+  verified: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  myRating: number | null;
+  createdAt: string;
+  updatedAt?: string;
+  likesCount: number;
+  likedByMe: boolean;
+  savedByMe: boolean;
+}
+
+export interface UploadComment {
+  id: string;
+  uploadId: string;
+  userId: string;
+  authorName: string;
+  authorAvatar: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface CreateUploadInput {
+  title: string;
+  description: string;
+  category: UploadCategory;
+  version: string;
+  downloadUrl: string;
+  thumbnailUrl: string;
+  fileSize: string;
+  sha256: string;
+  tags: string[];
+  scanVerdict?: 'CLEAN' | 'LOW_RISK' | 'SUSPICIOUS' | 'MALICIOUS' | null;
+  scanRiskScore?: number | null;
+}
+
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  avatarUrl: string;
+  bio: string;
+  role: 'member' | 'admin';
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ChatGroup {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  avatarUrl: string;
+  kind: 'group' | 'dm';
+  visibility: 'public' | 'private';
+  inviteCode?: string | null;
+  pinnedMessageId?: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  memberCount: number;
+  isMember: boolean;
+  myRole?: 'owner' | 'moderator' | 'member' | null;
+  dmPeer?: UserProfile | null;
+  lastMessage?: {
+    id: string;
+    body: string;
+    authorName: string;
+    createdAt: string;
+  } | null;
+}
+
+export interface ChatGroupMember {
+  groupId: string;
+  userId: string;
+  role: 'owner' | 'moderator' | 'member';
+  joinedAt: string;
+  profile: UserProfile;
+}
+
+export interface ChatReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+}
+
+export interface ChatMessage {
+  id: string;
+  groupId: string;
+  userId: string;
+  body: string;
+  attachmentUrl: string;
+  attachmentName: string;
+  replyToId: string | null;
+  createdAt: string;
+  editedAt?: string | null;
+  reactions?: ChatReactionSummary[];
+  author: UserProfile;
+}
+
+export interface ChatPresenceUser {
+  id: string;
+  displayName: string;
+  avatarUrl: string;
+  bio: string;
+  role: 'member' | 'admin';
 }

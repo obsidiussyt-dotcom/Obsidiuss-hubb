@@ -1,1003 +1,1772 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import {
   Hash,
-  Mail,
+  Lock,
+  Plus,
+  Users,
   Send,
+  Paperclip,
   Trash2,
   Reply,
   X,
-  Plus,
-  Search,
-  Lock,
-  Flag,
+  KeyRound,
+  Copy,
+  Check,
+  LogIn,
+  LogOut,
+  FileText,
+  ArrowLeft,
+  UserPlus,
   MessageSquare,
-  Users,
-  AlertCircle,
+  Search,
+  Pin,
+  Settings,
+  Pencil,
+  Smile,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import {
-  ChatChannelId,
-  ChatMessage,
-  DMMessage,
-  PublicProfile,
-} from '../types';
+import { useChatAlerts } from '../context/ChatAlertsContext';
 import { UserAvatar } from '../components/UserAvatar';
-import { RoleBadge } from '../components/RoleBadge';
+import { CreateGroupModal } from '../components/CreateGroupModal';
+import { JoinGroupModal } from '../components/JoinGroupModal';
+import { GroupSettingsModal } from '../components/GroupSettingsModal';
+import { MemberProfileModal } from '../components/MemberProfileModal';
+import {
+  fetchChatRooms,
+  fetchGroupMembers,
+  fetchProfiles,
+  fetchRoomMessages,
+  joinChatGroup,
+  leaveChatGroup,
+  deleteChatGroup,
+  openDirectMessage,
+  uploadChatAttachment,
+} from '../utils/chatApi';
+import type {
+  ChatGroup,
+  ChatGroupMember,
+  ChatMessage,
+  ChatPresenceUser,
+  ChatReactionSummary,
+  UserProfile,
+} from '../types';
+import type { NavigateOptions } from '../App';
+
+const CommunityView = lazy(() =>
+  import('./CommunityView').then((m) => ({ default: m.CommunityView }))
+);
 
 interface ChatViewProps {
-  initialMode?: 'chat' | 'dms';
-  initialDmThreadId?: string | null;
-  openAuth: () => void;
-  onOpenReport?: (
-    targetId: string,
-    targetTitle: string,
-    targetType?: 'resource' | 'discussion' | 'comment' | 'review' | 'reel' | 'chat'
-  ) => void;
-  onModeChange?: (mode: 'chat' | 'dms') => void;
+  onNavigate?: (tab: string, options?: NavigateOptions) => void;
+  initialSection?: 'chat' | 'discussions';
+  selectedThreadId?: string | null;
+  onThreadChange?: (threadId: string | null) => void;
+  onOpenReport?: (targetId: string, title: string, type: 'discussion' | 'comment') => void;
+  onOpenRules?: () => void;
 }
 
-const CHANNELS: { id: ChatChannelId; label: string; topic: string }[] = [
-  { id: 'general', label: 'general-lounge', topic: 'Live community hangouts, introductions, and platform updates' },
-  { id: 'minecraft-dev', label: 'minecraft-dev', topic: 'Fabric, Mixins, JVM tuning, and high-FPS client engineering' },
-  { id: 'android-hub', label: 'android-hub', topic: 'Kotlin, Jetpack Compose, NDK, and mobile game launchers' },
-  { id: 'help-desk', label: 'help-desk', topic: 'Quick installation troubleshooting and setup support' },
-];
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif)(\?.*)?$/i;
+const REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '🎉', '👀', '🚀', '✅'] as const;
 
-function renderFormattedMessageContent(text: string, isMine: boolean) {
-  const lines = text.split('\n');
-  let inCodeBlock = false;
-  let codeBlockBuffer: string[] = [];
-  const elements: React.ReactNode[] = [];
-
-  lines.forEach((line, idx) => {
-    if (line.trim().startsWith('```')) {
-      if (inCodeBlock) {
-        elements.push(
-          <pre key={`code-${idx}`} className={`my-2 p-2.5 rounded text-xs font-mono overflow-x-auto ${isMine ? 'bg-blue-900/60 text-blue-50' : 'bg-slate-900 text-slate-100'}`}>
-            <code>{codeBlockBuffer.join('\n')}</code>
-          </pre>
-        );
-        codeBlockBuffer = [];
-        inCodeBlock = false;
-      } else {
-        inCodeBlock = true;
-      }
-      return;
-    }
-
-    if (inCodeBlock) {
-      codeBlockBuffer.push(line);
-      return;
-    }
-
-    const urlMatch = line.trim().match(/^(https?:\/\/[^\s]+|\bdata:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+)$/);
-    if (urlMatch) {
-      const url = urlMatch[1];
-      if (/\.(png|jpg|jpeg|webp|gif)(\?.*)?$/i.test(url) || url.startsWith('data:image/')) {
-        elements.push(
-          <div key={`img-${idx}`} className="my-2 max-w-xs sm:max-w-sm rounded overflow-hidden border border-slate-200/50">
-            <img src={url} alt="User upload preview" className="w-full h-auto object-cover max-h-60" referrerPolicy="no-referrer" />
-          </div>
-        );
-        return;
-      }
-    }
-
-    const parts = line.split(/(`[^`]+`)/g);
-    elements.push(
-      <div key={`line-${idx}`} className="min-h-[1.25rem]">
-        {parts.map((part, pIdx) => {
-          if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-            const codeText = part.slice(1, -1);
-            return (
-              <code key={`inline-${pIdx}`} className={`px-1.5 py-0.5 rounded text-xs font-mono ${isMine ? 'bg-blue-900/50 text-blue-100' : 'bg-slate-100 text-blue-700'}`}>
-                {codeText}
-              </code>
-            );
-          }
-          return <span key={`text-${pIdx}`}>{part}</span>;
-        })}
-      </div>
-    );
-  });
-
-  if (inCodeBlock && codeBlockBuffer.length > 0) {
-    elements.push(
-      <pre key="code-end" className={`my-2 p-2.5 rounded text-xs font-mono overflow-x-auto ${isMine ? 'bg-blue-900/60 text-blue-50' : 'bg-slate-900 text-slate-100'}`}>
-        <code>{codeBlockBuffer.join('\n')}</code>
-      </pre>
-    );
+function isSafeDisplayUrl(raw: string): boolean {
+  if (!raw) return false;
+  if (raw.startsWith('/files/')) return true;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
   }
-
-  return <div className="space-y-0.5">{elements}</div>;
 }
 
 export const ChatView: React.FC<ChatViewProps> = ({
-  initialMode = 'chat',
-  initialDmThreadId = null,
-  openAuth,
+  onNavigate,
+  initialSection = 'chat',
+  selectedThreadId = null,
+  onThreadChange,
   onOpenReport,
-  onModeChange,
+  onOpenRules,
 }) => {
-  const { user, profile, isAdmin } = useAuth();
-  const {
-    publicProfiles,
-    dmThreads,
-    subscribeChannelMessages,
-    sendChannelMessage,
-    deleteChannelMessage,
-    startOrGetDMThread,
-    subscribeDMMessages,
-    sendDMMessage,
-    deleteDMMessage,
-  } = useData();
+  const { user, session, profileRevision, openAuthModal } = useAuth();
+  const { isAdmin } = useData();
   const { showToast } = useToast();
+  const { unreadByRoom, setActiveViewingRoom, markRoomRead } = useChatAlerts();
+  const token = session?.access_token || null;
 
-  const [mode, setMode] = useState<'chat' | 'dms'>(initialMode);
-  const [activeChannel, setActiveChannel] = useState<ChatChannelId>('general');
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(initialDmThreadId);
+  const [activeSection, setActiveSection] = useState<'chat' | 'discussions'>(initialSection);
+  const [rooms, setRooms] = useState<ChatGroup[]>([]);
+  const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [members, setMembers] = useState<ChatGroupMember[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<ChatPresenceUser[]>([]);
+  const [typingNames, setTypingNames] = useState<Record<string, string>>({});
 
-  const [channelMessages, setChannelMessages] = useState<ChatMessage[]>([]);
-  const [dmMessages, setDmMessages] = useState<DMMessage[]>([]);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [schemaMissing, setSchemaMissing] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
+
+  const [sidebarTab, setSidebarTab] = useState<'rooms' | 'members'>('rooms');
+  const [showMembersPane, setShowMembersPane] = useState(true);
+  const [mobileShowChat, setMobileShowChat] = useState(false);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
   const [composerText, setComposerText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [replyTarget, setReplyTarget] = useState<{ id: string; preview: string } | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
 
-  const [isNewDMOpen, setIsNewDMOpen] = useState(false);
-  const [memberSearch, setMemberSearch] = useState('');
-  const [pendingPartner, setPendingPartner] = useState<{
-    uid: string;
-    displayName: string;
-    photoURL?: string;
-    role?: string;
-  } | null>(null);
-  const [chatError, setChatError] = useState<string | null>(null);
-  const [dmError, setDmError] = useState<string | null>(null);
+  const [pendingAttachment, setPendingAttachment] = useState<{ url: string; name: string } | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
 
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [joinGroupOpen, setJoinGroupOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inspectProfile, setInspectProfile] = useState<UserProfile | null>(null);
+  const [pendingDeleteGroup, setPendingDeleteGroup] = useState<ChatGroup | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const activeRoomRef = useRef<string | null>(null);
+  const userIdRef = useRef<string | null>(user?.id || null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const attachInputRef = useRef<HTMLInputElement | null>(null);
+  const typingStopTimerRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const searchTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
+    setActiveSection(initialSection);
+  }, [initialSection]);
 
   useEffect(() => {
-    if (initialDmThreadId) {
-      setMode('dms');
-      setActiveThreadId(initialDmThreadId);
-    }
-  }, [initialDmThreadId]);
+    userIdRef.current = user?.id || null;
+  }, [user?.id]);
 
-  useEffect(() => {
-    if (mode === 'dms' && !activeThreadId && dmThreads.length > 0) {
-      setActiveThreadId(dmThreads[0].id);
-    }
-  }, [mode, activeThreadId, dmThreads]);
-
-  useEffect(() => {
-    if (mode !== 'chat' || !user) {
-      setChannelMessages([]);
-      setChatError(null);
-      return;
-    }
-    setChatError(null);
-    const unsub = subscribeChannelMessages(
-      activeChannel,
-      (msgs) => {
-        setChatError(null);
-        setChannelMessages(msgs);
-      },
-      (err) => {
-        setChatError(err?.message || 'Unable to load channel messages.');
-      }
-    );
-    return () => unsub();
-  }, [mode, activeChannel, user, subscribeChannelMessages]);
-
-  useEffect(() => {
-    if (mode !== 'dms' || !activeThreadId || !user) {
-      setDmMessages([]);
-      setDmError(null);
-      return;
-    }
-    setDmError(null);
-    const unsub = subscribeDMMessages(
-      activeThreadId,
-      (msgs) => {
-        setDmError(null);
-        setDmMessages(msgs);
-      },
-      (err) => {
-        setDmError(err?.message || 'Unable to load direct messages.');
-      }
-    );
-    return () => unsub();
-  }, [mode, activeThreadId, user, subscribeDMMessages]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [channelMessages.length, dmMessages.length, mode, activeChannel, activeThreadId]);
-
-  const switchMode = (nextMode: 'chat' | 'dms') => {
-    setMode(nextMode);
-    setReplyTarget(null);
-    onModeChange?.(nextMode);
-  };
-
-  const activeThread = useMemo(
-    () => dmThreads.find((t) => t.id === activeThreadId) || null,
-    [dmThreads, activeThreadId]
+  const activeRoom = useMemo(
+    () => rooms.find((r) => r.id === selectedRoomId) || null,
+    [rooms, selectedRoomId]
   );
 
-  const getThreadPartner = (thread: typeof dmThreads[number]) => {
-    const partnerUid = thread.participantIds.find((id) => id !== user?.uid) || '';
-    const directoryMatch = publicProfiles.find((p) => p.uid === partnerUid);
-    return {
-      uid: partnerUid,
-      name: directoryMatch?.displayName || thread.participantNames?.[partnerUid] || 'Member',
-      avatar: directoryMatch?.photoURL || thread.participantAvatars?.[partnerUid] || '',
-      role: directoryMatch?.role || 'Member',
+  const pinnedMessage = useMemo(() => {
+    if (!activeRoom?.pinnedMessageId) return null;
+    return messages.find((m) => m.id === activeRoom.pinnedMessageId) || null;
+  }, [activeRoom?.pinnedMessageId, messages]);
+
+  const onlineUserIds = useMemo(
+    () => new Set(onlineUsers.map((u) => u.id)),
+    [onlineUsers]
+  );
+
+  const canManageRoom = Boolean(
+    activeRoom &&
+      activeRoom.kind === 'group' &&
+      user &&
+      (isAdmin || activeRoom.createdBy === user.id)
+  );
+
+  useEffect(() => {
+    activeRoomRef.current = selectedRoomId;
+    setActiveViewingRoom(activeSection === 'chat' ? selectedRoomId : null);
+    if (activeSection === 'chat' && selectedRoomId) {
+      markRoomRead(selectedRoomId);
+    }
+    return () => {
+      setActiveViewingRoom(null);
     };
-  };
+  }, [selectedRoomId, activeSection, setActiveViewingRoom, markRoomRead]);
 
-  const activePartner = useMemo(() => {
-    if (activeThread) {
-      return getThreadPartner(activeThread);
-    }
-    if (!activeThreadId || !user) return null;
-    const partnerUid = activeThreadId.split('_').find((id) => id !== user.uid) || '';
-    const directoryMatch = publicProfiles.find((p) => p.uid === partnerUid);
-    if (directoryMatch) {
-      return {
-        uid: directoryMatch.uid,
-        name: directoryMatch.displayName || 'Member',
-        avatar: directoryMatch.photoURL || '',
-        role: directoryMatch.role || 'Member',
-      };
-    }
-    if (pendingPartner && pendingPartner.uid === partnerUid) {
-      return {
-        uid: pendingPartner.uid,
-        name: pendingPartner.displayName || 'Member',
-        avatar: pendingPartner.photoURL || '',
-        role: pendingPartner.role || 'Member',
-      };
-    }
-    if (!partnerUid) return null;
-    return {
-      uid: partnerUid,
-      name: 'Community Member',
-      avatar: '',
-      role: 'Member',
-    };
-  }, [activeThread, activeThreadId, user, publicProfiles, pendingPartner]);
-
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!composerText.trim()) return;
-    if (!user) {
-      openAuth();
-      return;
-    }
-
-    setSending(true);
+  const loadRoomsAndProfiles = useCallback(async () => {
+    setLoadingRooms(true);
     try {
-      if (mode === 'chat') {
-        await sendChannelMessage(
-          activeChannel,
-          composerText.trim(),
-          replyTarget ? { id: replyTarget.id, preview: replyTarget.preview } : undefined
-        );
-        setComposerText('');
-        setReplyTarget(null);
-      } else if (mode === 'dms' && activeThreadId) {
-        await sendDMMessage(activeThreadId, composerText.trim());
-        setComposerText('');
+      const [roomRes, profRes] = await Promise.all([
+        fetchChatRooms(token),
+        fetchProfiles(token),
+      ]);
+      if (!mountedRef.current) return;
+      setRooms(roomRes.rooms);
+      setProfiles(profRes.profiles);
+      setSchemaMissing(roomRes.schemaMissing || profRes.schemaMissing);
+      setSelectedRoomId((prev) => {
+        if (prev && roomRes.rooms.some((r) => r.id === prev)) return prev;
+        return roomRes.rooms[0]?.id || null;
+      });
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        showToast(err instanceof Error ? err.message : 'Unable to load chat rooms.', 'error');
       }
-    } catch {
-      showToast('Failed to send message. Please check connection.', 'error');
     } finally {
-      setSending(false);
+      if (mountedRef.current) setLoadingRooms(false);
+    }
+  }, [token, showToast]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadRoomsAndProfiles();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadRoomsAndProfiles]);
+
+  const loadActiveRoomData = useCallback(
+    async (roomId: string, q = '') => {
+      setLoadingMessages(true);
+      try {
+        const [msgRes, memRes] = await Promise.all([
+          fetchRoomMessages(roomId, token, 60, q),
+          fetchGroupMembers(roomId, token),
+        ]);
+        if (!mountedRef.current || activeRoomRef.current !== roomId) return;
+        setMessages(msgRes.messages);
+        setMembers(memRes);
+      } catch {
+        if (mountedRef.current && activeRoomRef.current === roomId) {
+          setMessages([]);
+          setMembers([]);
+        }
+      } finally {
+        if (mountedRef.current && activeRoomRef.current === roomId) {
+          setLoadingMessages(false);
+        }
+      }
+    },
+    [token]
+  );
+
+  useEffect(() => {
+    if (!selectedRoomId) {
+      setMessages([]);
+      setMembers([]);
+      setOnlineUsers([]);
+      return;
+    }
+    setTypingNames({});
+    setReplyTo(null);
+    setEditingMessageId(null);
+    setReactionPickerFor(null);
+    setSearchOpen(false);
+    setSearchQuery('');
+    void loadActiveRoomData(selectedRoomId, '');
+  }, [selectedRoomId, loadActiveRoomData]);
+
+  // Debounced in-chat search
+  useEffect(() => {
+    if (!selectedRoomId || !searchOpen) return;
+    if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = window.setTimeout(() => {
+      void loadActiveRoomData(selectedRoomId, searchQuery);
+    }, 260);
+    return () => {
+      if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    };
+  }, [searchQuery, searchOpen, selectedRoomId, loadActiveRoomData]);
+
+  // Real WebSocket connection with auto-reconnect and state sync
+  useEffect(() => {
+    let closedByCleanup = false;
+    let attempt = 0;
+
+    const connect = () => {
+      if (closedByCleanup) return;
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = new WebSocket(`${proto}//${window.location.host}/ws/chat`);
+      wsRef.current = socket;
+
+      socket.onopen = () => {
+        if (closedByCleanup) return;
+        attempt = 0;
+        setWsConnected(true);
+        if (token) {
+          socket.send(JSON.stringify({ type: 'auth', token }));
+        } else if (activeRoomRef.current) {
+          socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomRef.current }));
+        }
+      };
+
+      socket.onmessage = (event) => {
+        let data: Record<string, unknown>;
+        try {
+          data = JSON.parse(String(event.data || '{}')) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        const type = String(data.type || '');
+
+        if (type === 'auth:ok' && activeRoomRef.current) {
+          socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomRef.current }));
+          return;
+        }
+
+        if (type === 'presence:sync' && data.roomId === activeRoomRef.current) {
+          setOnlineUsers(Array.isArray(data.users) ? (data.users as ChatPresenceUser[]) : []);
+          return;
+        }
+
+        if (type === 'presence:join' && data.roomId === activeRoomRef.current && data.user) {
+          const joined = data.user as ChatPresenceUser;
+          setOnlineUsers((prev) =>
+            prev.some((u) => u.id === joined.id) ? prev : [...prev, joined]
+          );
+          return;
+        }
+
+        if (type === 'presence:leave' && data.roomId === activeRoomRef.current) {
+          const leftId = String(data.userId || '');
+          setOnlineUsers((prev) => prev.filter((u) => u.id !== leftId));
+          setTypingNames((prev) => {
+            if (!prev[leftId]) return prev;
+            const next = { ...prev };
+            delete next[leftId];
+            return next;
+          });
+          return;
+        }
+
+        if (type === 'typing' && data.roomId === activeRoomRef.current) {
+          const uid = String(data.userId || '');
+          const name = String(data.displayName || 'Someone');
+          const isTyping = Boolean(data.isTyping);
+          setTypingNames((prev) => {
+            const next = { ...prev };
+            if (isTyping) next[uid] = name;
+            else delete next[uid];
+            return next;
+          });
+          return;
+        }
+
+        if (type === 'message:created' && data.roomId === activeRoomRef.current && data.message) {
+          const incoming = data.message as ChatMessage;
+          setMessages((prev) =>
+            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
+          );
+          setTypingNames((prev) => {
+            if (!prev[incoming.userId]) return prev;
+            const next = { ...prev };
+            delete next[incoming.userId];
+            return next;
+          });
+          return;
+        }
+
+        if (type === 'message:edited' && data.roomId === activeRoomRef.current) {
+          const mid = String(data.messageId || '');
+          const body = String(data.body || '');
+          const editedAt = String(data.editedAt || new Date().toISOString());
+          setMessages((prev) =>
+            prev.map((m) => (m.id === mid ? { ...m, body, editedAt } : m))
+          );
+          return;
+        }
+
+        if (type === 'reaction:updated' && data.roomId === activeRoomRef.current) {
+          const mid = String(data.messageId || '');
+          const reactions = Array.isArray(data.reactions)
+            ? (data.reactions as ChatReactionSummary[])
+            : [];
+          setMessages((prev) =>
+            prev.map((m) => (m.id === mid ? { ...m, reactions } : m))
+          );
+          return;
+        }
+
+        if (type === 'room:pinned') {
+          const rid = String(data.roomId || '');
+          const pinnedMessageId = data.pinnedMessageId ? String(data.pinnedMessageId) : null;
+          setRooms((prev) =>
+            prev.map((r) => (r.id === rid ? { ...r, pinnedMessageId } : r))
+          );
+          return;
+        }
+
+        if (type === 'message:deleted' && data.roomId === activeRoomRef.current) {
+          const mid = String(data.messageId || '');
+          setMessages((prev) => prev.filter((m) => m.id !== mid));
+          return;
+        }
+
+        if (type === 'room:created' && data.room) {
+          const created = data.room as ChatGroup;
+          setRooms((prev) =>
+            prev.some((r) => r.id === created.id) ? prev : [created, ...prev]
+          );
+          return;
+        }
+
+        if (type === 'room:updated' && data.roomId && data.patch) {
+          const rid = String(data.roomId);
+          const patch = data.patch as Partial<ChatGroup>;
+          setRooms((prev) => prev.map((r) => (r.id === rid ? { ...r, ...patch } : r)));
+          return;
+        }
+
+        if (type === 'member:kicked') {
+          const rid = String(data.roomId || '');
+          const kickedUserId = String(data.userId || '');
+          if (userIdRef.current && kickedUserId === userIdRef.current) {
+            showToast('You were removed from this group.', 'info');
+            if (activeRoomRef.current === rid) {
+              setSelectedRoomId(null);
+              setMobileShowChat(false);
+            }
+            void loadRoomsAndProfiles();
+          } else if (activeRoomRef.current === rid) {
+            setMembers((prev) => prev.filter((m) => m.userId !== kickedUserId));
+          }
+          return;
+        }
+
+        if (type === 'room:deleted') {
+          const rid = String(data.roomId || '');
+          setRooms((prev) => prev.filter((r) => r.id !== rid));
+          if (activeRoomRef.current === rid) {
+            setSelectedRoomId(null);
+          }
+          return;
+        }
+
+        if (type === 'error' && data.message) {
+          showToast(String(data.message), 'error');
+        }
+      };
+
+      socket.onclose = () => {
+        if (closedByCleanup) return;
+        setWsConnected(false);
+        const delay = Math.min(10_000, 1000 * Math.pow(1.6, attempt++));
+        reconnectTimerRef.current = window.setTimeout(connect, delay);
+      };
+    };
+
+    connect();
+
+    return () => {
+      closedByCleanup = true;
+      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+      if (wsRef.current) wsRef.current.close();
+      wsRef.current = null;
+    };
+  }, [token, showToast, loadRoomsAndProfiles]);
+
+  // Switch active WebSocket room when user clicks a different group/DM
+  useEffect(() => {
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN || !selectedRoomId) return;
+    socket.send(JSON.stringify({ type: 'room:join', roomId: selectedRoomId }));
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'room:leave', roomId: selectedRoomId }));
+      }
+    };
+  }, [selectedRoomId]);
+
+  // Refresh WebSocket profile cache after user edits their avatar or bio
+  useEffect(() => {
+    if (profileRevision === 0) return;
+    const socket = wsRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'profile:updated' }));
+    }
+    void loadRoomsAndProfiles();
+  }, [profileRevision, loadRoomsAndProfiles]);
+
+  useEffect(() => {
+    if (!searchOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, selectedRoomId, searchOpen]);
+
+  const sendTyping = (isTyping: boolean) => {
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN || !selectedRoomId || !user) return;
+    socket.send(JSON.stringify({ type: 'typing', roomId: selectedRoomId, isTyping }));
+  };
+
+  const handleComposerChange = (value: string) => {
+    setComposerText(value);
+    if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+    if (value.trim()) {
+      sendTyping(true);
+      typingStopTimerRef.current = window.setTimeout(() => sendTyping(false), 1800);
+    } else {
+      sendTyping(false);
     }
   };
 
-  const handleStartDM = async (target: {
-    uid: string;
-    displayName: string;
-    photoURL?: string;
-    role?: string;
-  }) => {
+  const handleAttachmentPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !token) return;
+    setUploadingFile(true);
+    try {
+      const uploaded = await uploadChatAttachment(token, file);
+      setPendingAttachment(uploaded);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to upload attachment.', 'error');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!user) {
-      openAuth();
+      openAuthModal('signin');
       return;
     }
-    if (target.uid === user.uid) {
-      showToast("You can't start a direct message with yourself.", 'info');
+    if (!selectedRoomId) return;
+    const body = composerText.trim();
+    if (!body && !pendingAttachment) return;
+
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      showToast('Chat is reconnecting. Please wait a second and retry.', 'error');
+      return;
+    }
+
+    socket.send(
+      JSON.stringify({
+        type: 'message:send',
+        roomId: selectedRoomId,
+        body,
+        attachmentUrl: pendingAttachment?.url || '',
+        attachmentName: pendingAttachment?.name || '',
+        replyToId: replyTo?.id || null,
+      })
+    );
+
+    setComposerText('');
+    setPendingAttachment(null);
+    setReplyTo(null);
+    sendTyping(false);
+  };
+
+  const handleSaveEdit = (messageId: string) => {
+    const trimmed = editingDraft.trim();
+    if (!trimmed || !selectedRoomId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      setEditingMessageId(null);
+      return;
+    }
+    wsRef.current.send(
+      JSON.stringify({
+        type: 'message:edit',
+        roomId: selectedRoomId,
+        messageId,
+        body: trimmed,
+      })
+    );
+    setEditingMessageId(null);
+    setEditingDraft('');
+  };
+
+  const handleToggleReaction = (messageId: string, emoji: string) => {
+    if (!user) {
+      openAuthModal('signin');
+      return;
+    }
+    if (!selectedRoomId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    wsRef.current.send(
+      JSON.stringify({
+        type: 'reaction:toggle',
+        roomId: selectedRoomId,
+        messageId,
+        emoji,
+      })
+    );
+    setReactionPickerFor(null);
+  };
+
+  const handleTogglePin = (messageId: string | null) => {
+    if (!selectedRoomId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    wsRef.current.send(
+      JSON.stringify({
+        type: 'message:pin',
+        roomId: selectedRoomId,
+        messageId,
+      })
+    );
+  };
+
+  const handleDeleteMessage = (messageId: string) => {
+    if (!selectedRoomId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    wsRef.current.send(
+      JSON.stringify({
+        type: 'message:delete',
+        roomId: selectedRoomId,
+        messageId,
+      })
+    );
+  };
+
+  const handleJoinRoom = async (room: ChatGroup) => {
+    if (!token) {
+      openAuthModal('signin');
       return;
     }
     try {
-      setPendingPartner(target);
-      const threadId = await startOrGetDMThread(target);
-      setActiveThreadId(threadId);
-      switchMode('dms');
-      setIsNewDMOpen(false);
-      showToast(`Conversation with ${target.displayName} opened.`, 'success');
-    } catch {
-      showToast('Could not start direct message.', 'error');
+      await joinChatGroup(token, room.id);
+      await loadRoomsAndProfiles();
+      await loadActiveRoomData(room.id);
+      showToast(`Joined ${room.name}.`, 'success');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to join group.', 'error');
     }
   };
 
-  const otherMembers = useMemo(
-    () => publicProfiles.filter((p) => p.uid !== user?.uid),
-    [publicProfiles, user?.uid]
-  );
+  const handleLeaveRoom = async (room: ChatGroup) => {
+    if (!token) return;
+    try {
+      await leaveChatGroup(token, room.id);
+      await loadRoomsAndProfiles();
+      await loadActiveRoomData(room.id);
+      showToast(`Left ${room.name}.`, 'info');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to leave group.', 'error');
+    }
+  };
 
-  const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
-    return otherMembers.filter(
-      (p) =>
-        !q ||
-        p.displayName.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        (p.bio || '').toLowerCase().includes(q)
-    );
-  }, [otherMembers, memberSearch]);
+  const handleConfirmDeleteGroup = async () => {
+    if (!token || !pendingDeleteGroup) return;
+    try {
+      await deleteChatGroup(token, pendingDeleteGroup.id);
+      setRooms((prev) => prev.filter((r) => r.id !== pendingDeleteGroup.id));
+      if (selectedRoomId === pendingDeleteGroup.id) setSelectedRoomId(null);
+      setPendingDeleteGroup(null);
+      showToast('Group deleted.', 'info');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to delete group.', 'error');
+    }
+  };
 
-  const currentChannelInfo = CHANNELS.find((c) => c.id === activeChannel) || CHANNELS[0];
+  const handleStartDm = async (targetUserId: string) => {
+    if (!token) {
+      openAuthModal('signin');
+      return;
+    }
+    try {
+      const dmRoom = await openDirectMessage(token, targetUserId);
+      setRooms((prev) =>
+        prev.some((r) => r.id === dmRoom.id) ? prev : [dmRoom, ...prev]
+      );
+      setSelectedRoomId(dmRoom.id);
+      setActiveSection('chat');
+      setSidebarTab('rooms');
+      setMobileShowChat(true);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Unable to start direct message.', 'error');
+    }
+  };
+
+  const copyInviteCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      showToast('Invite code copied.', 'success');
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      showToast('Could not copy invite code.', 'error');
+    }
+  };
+
+  const copySqlHint = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        'Open supabase/migrations/20261218000006_chat_upgrades_and_scans.sql and paste into a blank Supabase SQL Editor tab.'
+      );
+      setCopiedSql(true);
+      window.setTimeout(() => setCopiedSql(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const scrollToMessage = (messageId: string) => {
+    const el = document.getElementById(`chat-msg-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const publicAndPrivateGroups = rooms.filter((r) => r.kind === 'group');
+  const dmRooms = rooms.filter((r) => r.kind === 'dm');
+  const typingList = Object.values(typingNames);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-up">
-      {/* Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <h1 className="font-display text-3xl font-bold text-zinc-950 tracking-tight">
-          {mode === 'chat' ? 'Live Chat' : 'Direct Messages'}
-        </h1>
+    <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 sm:py-6 pb-20 md:pb-8 space-y-4">
+      {/* Compact Header & Merged View Switch */}
+      <div className="px-4 sm:px-0 pt-4 sm:pt-0 space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-zinc-950">
+              Chat &amp; Discussions
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Real-time group chat, direct messages, and community forum discussions in one hub.
+            </p>
+          </div>
 
-        {/* Mode Toggle */}
-        <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 border border-slate-200 w-fit">
+          {activeSection === 'chat' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] text-slate-500 mr-1">
+                {wsConnected ? 'Live' : 'Reconnecting'}
+              </span>
+              {user && onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('profile')}
+                  className="min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:border-zinc-950 text-xs font-semibold text-zinc-900"
+                >
+                  Edit Profile
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (user ? setJoinGroupOpen(true) : openAuthModal('signin'))}
+                className="min-h-[38px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:border-zinc-950 text-xs font-semibold text-zinc-900"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Join Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => (user ? setCreateGroupOpen(true) : openAuthModal('signin'))}
+                className="min-h-[38px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Group</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-6 border-b border-slate-200">
           <button
             type="button"
-            onClick={() => switchMode('chat')}
-            className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
-              mode === 'chat'
-                ? 'bg-blue-700 text-white'
-                : 'text-slate-600 hover:text-zinc-950'
+            onClick={() => setActiveSection('chat')}
+            className={`pb-2.5 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              activeSection === 'chat'
+                ? 'border-blue-700 text-zinc-950'
+                : 'border-transparent text-slate-500 hover:text-zinc-950'
             }`}
           >
-            <Hash className="w-3.5 h-3.5" />
-            <span>Live Channels</span>
+            Live Chat
           </button>
           <button
             type="button"
-            onClick={() => switchMode('dms')}
-            className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
-              mode === 'dms'
-                ? 'bg-blue-700 text-white'
-                : 'text-slate-600 hover:text-zinc-950'
+            onClick={() => setActiveSection('discussions')}
+            className={`pb-2.5 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              activeSection === 'discussions'
+                ? 'border-blue-700 text-zinc-950'
+                : 'border-transparent text-slate-500 hover:text-zinc-950'
             }`}
           >
-            <Mail className="w-3.5 h-3.5" />
-            <span>Direct Messages</span>
-            {dmThreads.length > 0 && (
-              <span className="font-mono text-xs tabular-nums opacity-85">({dmThreads.length})</span>
-            )}
+            Discussions (Forum)
           </button>
         </div>
       </div>
 
-      {/* Guest Gate: Can browse website, must sign in to chat or send DMs */}
-      {!user ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 sm:p-12 text-center space-y-5">
-          <div className="w-12 h-12 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5" />
-          </div>
-          <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="font-display text-xl font-bold text-zinc-950">
-              Sign in to chat
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Sign in to join live channels and direct messages.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={openAuth}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Sign In to Unlock Chat</span>
-            </button>
-          </div>
+      {activeSection === 'discussions' ? (
+        <div className="px-4 sm:px-0">
+          <Suspense
+            fallback={
+              <div className="p-10 text-center text-xs text-slate-400 border border-slate-200 rounded-sm bg-white">
+                Loading community discussions...
+              </div>
+            }
+          >
+            <CommunityView
+              onOpenReport={onOpenReport || (() => {})}
+              onOpenRules={onOpenRules || (() => {})}
+              selectedThreadId={selectedThreadId}
+              onThreadChange={onThreadChange}
+              onNavigate={onNavigate}
+            />
+          </Suspense>
         </div>
       ) : (
-      <div className="rounded-lg border border-slate-200 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[640px]">
-        {/* Left Navigation Column */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 p-3 sm:p-4 flex flex-col justify-between gap-3 sm:gap-6 bg-slate-50">
-          {mode === 'chat' ? (
-            <div className="space-y-2.5 sm:space-y-4">
-              <div className="hidden lg:flex items-center justify-between px-2">
-                <span className="text-xs font-semibold text-slate-500">
-                  Channels
-                </span>
-                <span className="text-xs font-mono tabular-nums text-slate-400">{CHANNELS.length}</span>
+        <>
+          {schemaMissing && (
+            <div className="mx-4 sm:mx-0 p-4 rounded-sm border border-amber-300 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs text-amber-950">
+                <p className="font-semibold">Chat SQL migration not applied yet</p>
+                <p className="text-amber-900">
+                  Run <code className="font-mono">20261218000005_profiles_groups_chat.sql</code> and{' '}
+                  <code className="font-mono">20261218000006_chat_upgrades_and_scans.sql</code> in a blank Supabase SQL Editor tab.
+                </p>
               </div>
-              <div className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
-                {CHANNELS.map((ch) => {
-                  const active = activeChannel === ch.id;
-                  return (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveChannel(ch.id);
-                        setReplyTarget(null);
-                      }}
-                      className={`lg:w-full min-h-[40px] flex items-center gap-2.5 px-3.5 py-2 rounded-md text-left transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-blue-700 text-white font-semibold'
-                          : 'text-slate-700 hover:text-zinc-950 hover:bg-white border border-transparent'
-                      }`}
-                    >
-                      <Hash className={`w-4 h-4 shrink-0 ${active ? 'text-blue-200' : 'text-slate-400'}`} />
-                      <div className="min-w-0">
-                        <span className="text-xs truncate block">{ch.label}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={() => void copySqlHint()}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-amber-900 text-white text-xs font-semibold shrink-0"
+              >
+                {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSql ? 'Copied path' : 'Copy path'}</span>
+              </button>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-semibold text-slate-600">
-                  Direct Messages
-                </span>
-                {user && (
-                  <button
-                    type="button"
-                    onClick={() => setIsNewDMOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold transition-colors"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>New DM</span>
-                  </button>
-                )}
+          )}
+
+          {/* Main 3-Pane Classic Chat Container */}
+          <div className="border-y sm:border border-slate-300 bg-white sm:rounded-sm flex h-[calc(100dvh-215px)] min-h-[480px] max-h-[780px] overflow-hidden">
+            {/* Left Sidebar: Groups, DMs, Members */}
+            <aside
+              className={`${
+                mobileShowChat ? 'hidden md:flex' : 'flex'
+              } w-full md:w-72 shrink-0 flex-col border-r border-slate-200 bg-slate-50/40`}
+            >
+              <div className="grid grid-cols-2 border-b border-slate-200 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('rooms')}
+                  className={`min-h-[44px] text-xs font-semibold border-b-2 transition-colors ${
+                    sidebarTab === 'rooms'
+                      ? 'border-blue-700 text-zinc-950'
+                      : 'border-transparent text-slate-500 hover:text-zinc-950'
+                  }`}
+                >
+                  Groups &amp; DMs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('members')}
+                  className={`min-h-[44px] text-xs font-semibold border-b-2 transition-colors ${
+                    sidebarTab === 'members'
+                      ? 'border-blue-700 text-zinc-950'
+                      : 'border-transparent text-slate-500 hover:text-zinc-950'
+                  }`}
+                >
+                  Members ({profiles.length})
+                </button>
               </div>
 
-              {dmThreads.length > 0 && (
-                <div className="space-y-1.5 max-h-[260px] overflow-y-auto">
-                  {dmThreads.map((thread) => {
-                    const partner = getThreadPartner(thread);
-                    const active = activeThreadId === thread.id;
-                    return (
-                      <button
-                        key={thread.id}
-                        type="button"
-                        onClick={() => setActiveThreadId(thread.id)}
-                        className={`w-full flex items-center gap-3 p-2.5 rounded-md text-left transition-colors ${
-                          active
-                            ? 'bg-blue-50 border border-blue-200 text-zinc-950'
-                            : 'text-slate-700 hover:bg-white border border-transparent'
-                        }`}
-                      >
-                        <UserAvatar
-                          src={partner.avatar}
-                          name={partner.name}
-                          sizeClass="w-9 h-9 text-xs"
-                          className="rounded-md shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-bold text-zinc-950 truncate">{partner.name}</p>
-                            {thread.lastMessageAt && (
-                              <span className="text-xs text-slate-400 shrink-0 font-mono tabular-nums">
-                                {new Date(thread.lastMessageAt).toLocaleDateString()}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <RoleBadge role={partner.role} size="xs" />
-                            <p className="text-xs text-slate-500 truncate">
-                              {thread.lastMessage || 'Open conversation'}
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+                {sidebarTab === 'rooms' ? (
+                  <>
+                    <div className="p-2.5 space-y-1">
+                      <div className="px-2 py-1 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                        Groups
+                      </div>
+                      {loadingRooms ? (
+                        <p className="px-2 py-3 text-xs text-slate-400">Loading groups...</p>
+                      ) : publicAndPrivateGroups.length === 0 ? (
+                        <p className="px-2 py-3 text-xs text-slate-500">
+                          No groups yet. Create the first one above.
+                        </p>
+                      ) : (
+                        publicAndPrivateGroups.map((room) => {
+                          const active = room.id === selectedRoomId;
+                          const unread = unreadByRoom[room.id] || 0;
+                          return (
+                            <button
+                              key={room.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRoomId(room.id);
+                                setMobileShowChat(true);
+                                markRoomRead(room.id);
+                              }}
+                              className={`w-full min-h-[48px] flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left transition-colors ${
+                                active
+                                  ? 'bg-zinc-950 text-white'
+                                  : 'hover:bg-slate-200/60 text-zinc-900'
+                              }`}
+                            >
+                              <UserAvatar
+                                name={room.name}
+                                src={room.avatarUrl}
+                                sizeClass="w-8 h-8 text-xs rounded-sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1">
+                                  {room.visibility === 'private' ? (
+                                    <Lock className={`w-3 h-3 shrink-0 ${active ? 'text-slate-300' : 'text-slate-400'}`} />
+                                  ) : (
+                                    <Hash className={`w-3 h-3 shrink-0 ${active ? 'text-slate-300' : 'text-slate-400'}`} />
+                                  )}
+                                  <span className="text-xs font-semibold truncate">{room.name}</span>
+                                </div>
+                                <p
+                                  className={`text-[11px] truncate ${
+                                    active ? 'text-slate-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {room.memberCount} member{room.memberCount === 1 ? '' : 's'}
+                                </p>
+                              </div>
+                              {unread > 0 && !active && (
+                                <span className="min-w-[20px] h-[20px] px-1 rounded-sm bg-blue-700 text-white text-[10px] font-mono font-bold tabular-nums inline-flex items-center justify-center shrink-0">
+                                  {unread > 99 ? '99+' : unread}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="p-2.5 space-y-1">
+                      <div className="px-2 py-1 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                        Direct Messages
+                      </div>
+                      {!user ? (
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal('signin')}
+                          className="w-full px-2 py-2 text-left text-xs text-blue-700 hover:underline"
+                        >
+                          Sign in to send direct messages
+                        </button>
+                      ) : dmRooms.length === 0 ? (
+                        <p className="px-2 py-2 text-xs text-slate-500">
+                          Open the Members tab to message someone directly.
+                        </p>
+                      ) : (
+                        dmRooms.map((dm) => {
+                          const active = dm.id === selectedRoomId;
+                          const unread = unreadByRoom[dm.id] || 0;
+                          return (
+                            <button
+                              key={dm.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRoomId(dm.id);
+                                setMobileShowChat(true);
+                                markRoomRead(dm.id);
+                              }}
+                              className={`w-full min-h-[46px] flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left transition-colors ${
+                                active
+                                  ? 'bg-zinc-950 text-white'
+                                  : 'hover:bg-slate-200/60 text-zinc-900'
+                              }`}
+                            >
+                              <UserAvatar
+                                name={dm.name}
+                                src={dm.avatarUrl}
+                                sizeClass="w-8 h-8 text-xs rounded-sm"
+                                online={dm.dmPeer ? onlineUserIds.has(dm.dmPeer.id) : undefined}
+                              />
+                              <span className="text-xs font-semibold truncate flex-1">{dm.name}</span>
+                              {unread > 0 && !active && (
+                                <span className="min-w-[20px] h-[20px] px-1 rounded-sm bg-blue-700 text-white text-[10px] font-mono font-bold tabular-nums inline-flex items-center justify-center shrink-0">
+                                  {unread > 99 ? '99+' : unread}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-2.5 space-y-1">
+                    {profiles.length === 0 ? (
+                      <p className="px-2 py-4 text-xs text-slate-500">
+                        No member profiles yet. Save your profile to appear here.
+                      </p>
+                    ) : (
+                      profiles.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setInspectProfile(p)}
+                          className="w-full min-h-[48px] flex items-start gap-2.5 px-2.5 py-2 rounded-sm hover:bg-slate-200/60 text-left transition-colors"
+                        >
+                          <UserAvatar
+                            name={p.displayName}
+                            src={p.avatarUrl}
+                            sizeClass="w-8 h-8 text-xs rounded-sm"
+                            online={onlineUserIds.has(p.id) ? true : undefined}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-zinc-950 truncate">
+                              {p.displayName}
+                              {p.role === 'admin' && (
+                                <span className="ml-1.5 text-[10px] font-mono text-blue-700">
+                                  ADMIN
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-slate-500 line-clamp-1">
+                              {p.bio || 'No bio yet'}
                             </p>
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Registered Members Quick List in DM Sidebar */}
-              <div className="pt-2 border-t border-slate-200 space-y-2">
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-semibold text-slate-500">
-                    Registered Members ({otherMembers.length})
-                  </span>
-                </div>
-                {otherMembers.length === 0 ? (
-                  <p className="px-1 py-2 text-xs text-slate-500">
-                    No other signed-in members found yet. Other accounts appear here once they sign in.
-                  </p>
-                ) : (
-                  <div className="space-y-1 max-h-[220px] overflow-y-auto">
-                    {otherMembers.slice(0, 20).map((member) => (
-                      <button
-                        key={member.uid}
-                        type="button"
-                        onClick={() => handleStartDM(member)}
-                        className="w-full flex items-center gap-2.5 p-2 rounded-md hover:bg-white border border-transparent hover:border-slate-200 text-left transition-colors"
-                      >
-                        <UserAvatar
-                          src={member.photoURL}
-                          name={member.displayName}
-                          sizeClass="w-8 h-8 text-xs"
-                          className="rounded-md shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-xs font-semibold text-zinc-950 truncate">
-                              {member.displayName}
-                            </span>
-                            <RoleBadge role={member.role} size="xs" />
-                          </div>
-                          {member.bio && (
-                            <p className="text-[11px] text-slate-500 truncate">{member.bio}</p>
-                          )}
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      ))
+                    )}
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            </aside>
 
-          {/* Member Directory Quick Access */}
-          {user && (
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 tabular-nums">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Users className="w-3.5 h-3.5 text-blue-700" />
-                <span>{publicProfiles.length} Members</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsNewDMOpen(true)}
-                className="text-blue-700 hover:text-blue-800 font-semibold"
-              >
-                Directory
-              </button>
-            </div>
-          )}
-        </aside>
+            {/* Center Pane: Messages */}
+            <section
+              className={`${
+                mobileShowChat ? 'flex' : 'hidden md:flex'
+              } flex-1 min-w-0 flex-col bg-white`}
+            >
+              {activeRoom ? (
+                <>
+                  {/* Room Header */}
+                  <div className="px-3 sm:px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-white shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setMobileShowChat(false)}
+                        className="md:hidden min-h-[40px] min-w-[36px] flex items-center justify-center -ml-1 text-slate-600 hover:text-zinc-950"
+                        aria-label="Back to rooms"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                      </button>
+                      <UserAvatar
+                        name={activeRoom.name}
+                        src={activeRoom.avatarUrl}
+                        sizeClass="w-9 h-9 text-xs rounded-sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {activeRoom.kind === 'group' &&
+                            (activeRoom.visibility === 'private' ? (
+                              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                            ) : (
+                              <Hash className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                            ))}
+                          <h2 className="font-display text-sm sm:text-base font-bold text-zinc-950 truncate">
+                            {activeRoom.name}
+                          </h2>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {activeRoom.description ||
+                            (activeRoom.kind === 'dm'
+                              ? 'Private direct message'
+                              : `${onlineUsers.length} online`)}
+                        </p>
+                      </div>
+                    </div>
 
-        {/* Right Conversation Stage */}
-        <section className="lg:col-span-8 xl:col-span-9 flex flex-col h-[calc(100dvh-17rem)] min-h-[440px] lg:h-[640px] bg-white">
-          {/* Conversation Header */}
-          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-white">
-            {mode === 'chat' ? (
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Hash className="w-4 h-4 text-blue-700 shrink-0" />
-                  <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
-                    #{currentChannelInfo.label}
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-500 truncate mt-0.5">
-                  {currentChannelInfo.topic}
-                </p>
-              </div>
-            ) : activePartner ? (
-              <div className="flex items-center gap-3 min-w-0">
-                <UserAvatar
-                  src={activePartner.avatar}
-                  name={activePartner.name}
-                  sizeClass="w-9 h-9 text-xs"
-                  className="rounded-md shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-display text-sm font-bold text-zinc-950 truncate">
-                      {activePartner.name}
-                    </h2>
-                    <RoleBadge role={activePartner.role} size="xs" />
-                  </div>
-                  <p className="text-xs text-slate-500 truncate">
-                    Private Direct Message
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <h2 className="font-display text-sm font-bold text-zinc-950">Direct Messages</h2>
-                <p className="text-xs text-slate-500">
-                  Select a member to start a private conversation
-                </p>
-              </div>
-            )}
-
-            {mode === 'dms' && user && (
-              <button
-                type="button"
-                onClick={() => setIsNewDMOpen(true)}
-                className="px-3 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-700 transition-colors shrink-0"
-              >
-                + New Chat
-              </button>
-            )}
-          </div>
-
-          {/* Messages Stream */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-white">
-            {mode === 'chat' ? (
-              chatError ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-rose-600 px-4">
-                  <AlertCircle className="w-8 h-8 text-rose-400" />
-                  <p className="text-sm font-bold text-zinc-900">Unable to load channel messages</p>
-                  <p className="text-xs text-slate-600 max-w-md">{chatError}</p>
-                </div>
-              ) : channelMessages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
-                  <Hash className="w-8 h-8 text-blue-300" />
-                  <p className="text-sm font-bold text-zinc-900">
-                    No messages in #{currentChannelInfo.label} yet
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Send a message to start the conversation.
-                  </p>
-                </div>
-              ) : (
-                channelMessages.map((msg) => {
-                  const isMine = user && msg.senderId === user.uid;
-                  const canDelete = isAdmin || isMine;
-                  const canDM = user && !isMine;
-                  return (
-                    <div
-                      key={msg.id}
-                      className={`group flex items-start gap-3 p-3 rounded-lg transition-colors border ${
-                        isMine
-                          ? 'bg-blue-50/40 border-blue-100 hover:bg-blue-50/70'
-                          : 'bg-white border-slate-100 hover:border-slate-200 hover:bg-slate-50/60'
-                      }`}
-                    >
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
-                          if (canDM) {
-                            handleStartDM({
-                              uid: msg.senderId,
-                              displayName: msg.senderName,
-                              photoURL: msg.senderAvatar,
-                              role: msg.senderRole,
-                            });
-                          }
+                          setSearchOpen((prev) => {
+                            if (prev) {
+                              setSearchQuery('');
+                              void loadActiveRoomData(activeRoom.id, '');
+                            }
+                            return !prev;
+                          });
                         }}
-                        disabled={!canDM}
-                        className="shrink-0 focus:outline-none"
-                        title={canDM ? `Message ${msg.senderName}` : msg.senderName}
+                        className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm border transition-colors ${
+                          searchOpen
+                            ? 'border-zinc-950 bg-slate-100 text-zinc-950'
+                            : 'border-slate-200 text-slate-600 hover:border-slate-400'
+                        }`}
+                        title="Search messages"
+                        aria-label="Search messages"
                       >
-                        <UserAvatar
-                          src={msg.senderAvatar}
-                          name={msg.senderName}
-                          sizeClass="w-9 h-9 text-xs"
-                          className="rounded-md"
-                        />
+                        <Search className="w-3.5 h-3.5" />
                       </button>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-bold text-zinc-950">{msg.senderName}</span>
-                          <RoleBadge role={msg.senderRole} size="xs" />
-                          <span className="text-slate-300">·</span>
-                          <span className="text-xs font-mono tabular-nums text-slate-400">
-                            {new Date(msg.createdAt).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-
-                        {msg.replyToPreview && (
-                          <div className="mt-1 mb-1.5 pl-2.5 border-l-2 border-blue-400 text-xs text-slate-500 truncate bg-slate-50 py-0.5 rounded-r">
-                            Replying to: {msg.replyToPreview}
-                          </div>
-                        )}
-
-                        <div className="text-xs sm:text-sm text-slate-800 leading-relaxed mt-1">
-                          {renderFormattedMessageContent(msg.content, false)}
-                        </div>
-                      </div>
-
-                      <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-1 transition-opacity shrink-0">
-                        {user && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReplyTarget({
-                                id: msg.id,
-                                preview: `${msg.senderName}: ${msg.content.slice(0, 80)}`,
-                              })
-                            }
-                            className="p-1.5 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors"
-                            title="Reply"
-                          >
-                            <Reply className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canDM && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleStartDM({
-                                uid: msg.senderId,
-                                displayName: msg.senderName,
-                                photoURL: msg.senderAvatar,
-                                role: msg.senderRole,
-                              })
-                            }
-                            className="p-1.5 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors"
-                            title={`Direct message ${msg.senderName}`}
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {onOpenReport && user && msg.senderId !== user.uid && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onOpenReport(
-                                msg.id,
-                                `Chat message by ${msg.senderName}`,
-                                'chat'
-                              )
-                            }
-                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Report message"
-                          >
-                            <Flag className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => deleteChannelMessage(activeChannel, msg.id)}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Delete message"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )
-            ) : !user ? (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-3">
-                <Lock className="w-8 h-8 text-slate-300" />
-                <p className="text-sm font-bold text-zinc-950">Sign in for Private Direct Messages</p>
-                <button
-                  type="button"
-                  onClick={openAuth}
-                  className="px-5 py-2.5 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
-                >
-                  Sign In to Obsidiuss Hub
-                </button>
-              </div>
-            ) : !activeThreadId ? (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-slate-500">
-                <Mail className="w-8 h-8 text-slate-300" />
-                <p className="text-sm font-semibold text-zinc-800">
-                  Select a member to start messaging
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsNewDMOpen(true)}
-                  className="px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
-                >
-                  Browse Member Directory
-                </button>
-              </div>
-            ) : dmError ? (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-rose-600 px-4">
-                <AlertCircle className="w-8 h-8 text-rose-400" />
-                <p className="text-sm font-bold text-zinc-900">Unable to load direct messages</p>
-                <p className="text-xs text-slate-600 max-w-md">{dmError}</p>
-              </div>
-            ) : dmMessages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-slate-500">
-                <Mail className="w-8 h-8 text-blue-300" />
-                <p className="text-sm font-bold text-zinc-900">Private Thread Started</p>
-                <p className="text-xs text-slate-500">
-                  Send your first message below. Only you and the recipient can read this conversation.
-                </p>
-              </div>
-            ) : (
-              dmMessages.map((msg) => {
-                const isMine = msg.senderId === user.uid;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`group relative max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-lg text-xs sm:text-sm leading-relaxed ${
-                        isMine
-                          ? 'bg-blue-700 text-white'
-                          : 'bg-white border border-slate-200 text-zinc-900'
-                      }`}
-                    >
-                      <div className="whitespace-pre-wrap break-words">
-                        {renderFormattedMessageContent(msg.content, isMine)}
-                      </div>
-                      {(isMine || isAdmin) && (
+                      {activeRoom.inviteCode && (
                         <button
                           type="button"
-                          onClick={() => deleteDMMessage(activeThreadId, msg.id)}
-                          className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-2 -right-2 p-1.5 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-rose-600 transition-opacity"
-                          title="Delete message"
+                          onClick={() => void copyInviteCode(activeRoom.inviteCode!)}
+                          className="hidden sm:inline-flex min-h-[36px] items-center gap-1 px-2.5 py-1 rounded-sm border border-slate-300 text-[11px] font-mono font-semibold text-zinc-800 hover:bg-slate-50"
+                          title="Copy invite code"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          {copiedCode ? (
+                            <Check className="w-3 h-3 text-emerald-700" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>{activeRoom.inviteCode}</span>
+                        </button>
+                      )}
+
+                      {activeRoom.kind === 'group' && user && !activeRoom.isMember && (
+                        <button
+                          type="button"
+                          onClick={() => void handleJoinRoom(activeRoom)}
+                          className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>Join</span>
+                        </button>
+                      )}
+
+                      {canManageRoom && (
+                        <button
+                          type="button"
+                          onClick={() => setSettingsOpen(true)}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm border border-slate-200 text-slate-600 hover:text-zinc-950 hover:border-slate-400"
+                          title="Group settings"
+                          aria-label="Group settings"
+                        >
+                          <Settings className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      {activeRoom.kind === 'group' &&
+                        user &&
+                        activeRoom.isMember &&
+                        activeRoom.myRole !== 'owner' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleLeaveRoom(activeRoom)}
+                            className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-slate-300 hover:border-rose-300 text-xs font-medium text-slate-700 hover:text-rose-700"
+                            title="Leave group"
+                          >
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Leave</span>
+                          </button>
+                        )}
+
+                      {canManageRoom && activeRoom.slug !== 'general' && (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteGroup(activeRoom)}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm border border-slate-200 text-slate-500 hover:text-rose-700 hover:border-rose-200"
+                          title="Delete group"
+                          aria-label="Delete group"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setShowMembersPane((v) => !v)}
+                        className={`hidden lg:inline-flex min-h-[36px] items-center gap-1 px-2.5 py-1 rounded-sm border text-xs font-semibold transition-colors ${
+                          showMembersPane
+                            ? 'border-zinc-950 bg-slate-100 text-zinc-950'
+                            : 'border-slate-300 bg-white text-slate-600'
+                        }`}
+                        title="Toggle members panel"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span className="tabular-nums">{members.length || onlineUsers.length}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* In-Chat Search Bar */}
+                  {searchOpen && (
+                    <div className="px-3 sm:px-4 py-2 border-b border-slate-200 bg-slate-50 flex items-center gap-2 shrink-0">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <input
+                        type="text"
+                        autoFocus
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search messages in this room..."
+                        className="flex-1 bg-transparent text-xs text-zinc-950 placeholder-slate-400 focus:outline-none"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="text-slate-400 hover:text-zinc-950"
+                          aria-label="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
-                    <span className="text-xs font-mono tabular-nums text-slate-400 mt-1 px-1">
-                      {msg.senderName} ·{' '}
-                      {new Date(msg.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                );
-              })
-            )}
-            <div ref={messagesEndRef} />
-          </div>
+                  )}
 
-          {/* Composer Footer */}
-          <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-white">
-            {!user ? (
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-md bg-slate-50 border border-slate-200">
-                <span className="text-xs text-slate-600">
-                  Sign in to participate in live chat and direct messages.
-                </span>
-                <button
-                  type="button"
-                  onClick={openAuth}
-                  className="px-4 py-1.5 rounded-md bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors shrink-0"
-                >
-                  Sign In
-                </button>
-              </div>
-            ) : mode === 'dms' && !activeThreadId ? (
-              <div className="text-center text-xs text-slate-500 py-2">
-                Choose or start a conversation from the left panel to send a direct message.
-              </div>
-            ) : (
-              <form onSubmit={handleSend} className="space-y-2">
-                {/* Reply Indicator */}
-                {replyTarget && mode === 'chat' && (
-                  <div className="flex items-center justify-between px-3 py-1.5 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-800 animate-fade-up">
-                    <span className="truncate">Replying to: {replyTarget.preview}</span>
-                    <button
-                      type="button"
-                      onClick={() => setReplyTarget(null)}
-                      className="p-0.5 text-blue-700 hover:text-blue-900"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2.5">
-                  <input
-                    type="text"
-                    value={composerText}
-                    onChange={(e) => setComposerText(e.target.value)}
-                    placeholder={
-                      mode === 'chat'
-                        ? `Message #${currentChannelInfo.label} as ${profile?.displayName || 'Member'}`
-                        : 'Write a private message'
-                    }
-                    maxLength={mode === 'chat' ? 1000 : 2000}
-                    className="flex-1 px-4 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-zinc-950 text-xs sm:text-sm placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700 transition-colors"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sending || !composerText.trim()}
-                    className="flex items-center gap-1.5 px-5 py-2.5 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-40 shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </section>
-      </div>
-      )}
-
-      {/* Member Directory / New DM Modal */}
-      {isNewDMOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-          onClick={() => setIsNewDMOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white text-slate-800 overflow-hidden shadow-lg animate-modal-pop"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h3 className="font-display text-sm font-bold text-zinc-950">Start Direct Message</h3>
-                <p className="text-xs text-slate-500">
-                  Select a verified member to chat privately
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsNewDMOpen(false)}
-                className="p-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-zinc-950 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 border-b border-slate-100">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
-                  placeholder="Search members by name or role"
-                  className="w-full pl-9 pr-3.5 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs text-zinc-950 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-700"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 max-h-80 overflow-y-auto space-y-1">
-              {filteredMembers.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500">
-                  {publicProfiles.length <= 1
-                    ? 'No other members have joined yet.'
-                    : 'No members matched your search.'}
-                </div>
-              ) : (
-                filteredMembers.map((member) => (
-                  <button
-                    key={member.uid}
-                    type="button"
-                    onClick={() => handleStartDM(member)}
-                    className="w-full flex items-center gap-3 p-2.5 rounded-md hover:bg-blue-50/70 border border-transparent hover:border-blue-200 text-left transition-colors"
-                  >
-                    <UserAvatar
-                      src={member.photoURL}
-                      name={member.displayName}
-                      sizeClass="w-9 h-9 text-xs"
-                      className="rounded-md shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-zinc-950 truncate">
-                          {member.displayName}
-                        </p>
-                        <RoleBadge role={member.role} size="xs" />
-                      </div>
-                      {member.bio && (
-                        <p className="text-xs text-slate-500 truncate mt-0.5">
-                          {member.bio}
-                        </p>
+                  {/* Pinned Message Banner */}
+                  {pinnedMessage && (
+                    <div className="px-3 sm:px-4 py-2 border-b border-amber-200 bg-amber-50/70 flex items-center justify-between gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => scrollToMessage(pinnedMessage.id)}
+                        className="flex items-center gap-2 min-w-0 text-left flex-1"
+                      >
+                        <Pin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span className="text-xs text-amber-950 truncate">
+                          <strong>{pinnedMessage.author.displayName}:</strong>{' '}
+                          {pinnedMessage.body || pinnedMessage.attachmentName || 'Attachment'}
+                        </span>
+                      </button>
+                      {canManageRoom && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(null)}
+                          className="p-1 text-amber-700 hover:text-zinc-950 shrink-0"
+                          title="Unpin message"
+                          aria-label="Unpin message"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       )}
                     </div>
-                  </button>
-                ))
+                  )}
+
+                  {/* Message Feed */}
+                  <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-4">
+                    {loadingMessages ? (
+                      <p className="text-xs text-slate-400 text-center py-8">Loading messages...</p>
+                    ) : messages.length === 0 ? (
+                      <div className="py-16 text-center space-y-2">
+                        <MessageSquare className="w-7 h-7 text-slate-300 mx-auto" />
+                        <p className="text-sm font-semibold text-zinc-950">
+                          {searchQuery ? 'No matching messages' : 'No messages yet'}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {searchQuery
+                            ? 'Try a different keyword or clear search.'
+                            : `Start the conversation in ${activeRoom.name}.`}
+                        </p>
+                      </div>
+                    ) : (
+                      messages.map((msg) => {
+                        const isMine = Boolean(user && msg.userId === user.id);
+                        const canEdit = Boolean(isMine || isAdmin);
+                        const canDelete = Boolean(isMine || isAdmin);
+                        const isPinned = activeRoom.pinnedMessageId === msg.id;
+                        const replied = msg.replyToId
+                          ? messages.find((m) => m.id === msg.replyToId)
+                          : null;
+                        const safeAttachment = isSafeDisplayUrl(msg.attachmentUrl)
+                          ? msg.attachmentUrl
+                          : '';
+                        const isImage = Boolean(safeAttachment && IMAGE_EXT_RE.test(safeAttachment));
+                        const reactions = msg.reactions || [];
+
+                        return (
+                          <div
+                            key={msg.id}
+                            id={`chat-msg-${msg.id}`}
+                            className="group flex items-start gap-2.5 sm:gap-3"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setInspectProfile(msg.author)}
+                              className="shrink-0 mt-0.5 focus:outline-none"
+                              aria-label={`View ${msg.author.displayName}'s profile`}
+                            >
+                              <UserAvatar
+                                name={msg.author.displayName}
+                                src={msg.author.avatarUrl}
+                                sizeClass="w-8 h-8 sm:w-9 sm:h-9 text-xs rounded-sm"
+                                online={onlineUserIds.has(msg.author.id) ? true : undefined}
+                              />
+                            </button>
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-baseline gap-2 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectProfile(msg.author)}
+                                  className="text-xs font-bold text-zinc-950 hover:text-blue-700"
+                                >
+                                  {msg.author.displayName}
+                                </button>
+                                {msg.author.role === 'admin' && (
+                                  <span className="text-[10px] font-mono font-semibold text-blue-700">
+                                    ADMIN
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                                  {new Date(msg.createdAt).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                                {msg.editedAt && (
+                                  <span className="text-[10px] italic text-slate-400">(edited)</span>
+                                )}
+                                {isPinned && (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-mono text-amber-700">
+                                    <Pin className="w-2.5 h-2.5" />
+                                    PINNED
+                                  </span>
+                                )}
+
+                                <div className="ml-auto opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 flex items-center gap-0.5 transition-opacity">
+                                  {user && (
+                                    <>
+                                      <div className="relative">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setReactionPickerFor((prev) =>
+                                              prev === msg.id ? null : msg.id
+                                            )
+                                          }
+                                          className="p-1 text-slate-400 hover:text-blue-700"
+                                          title="Add reaction"
+                                          aria-label="Add reaction"
+                                        >
+                                          <Smile className="w-3.5 h-3.5" />
+                                        </button>
+                                        {reactionPickerFor === msg.id && (
+                                          <div className="absolute right-0 bottom-full mb-1 z-20 flex items-center gap-0.5 p-1 rounded-sm bg-white border border-slate-300 shadow-md">
+                                            {REACTION_EMOJIS.map((emoji) => (
+                                              <button
+                                                key={emoji}
+                                                type="button"
+                                                onClick={() => handleToggleReaction(msg.id, emoji)}
+                                                className="w-7 h-7 flex items-center justify-center rounded-sm hover:bg-slate-100 text-sm"
+                                              >
+                                                {emoji}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setReplyTo(msg)}
+                                        className="p-1 text-slate-400 hover:text-blue-700"
+                                        title="Reply"
+                                        aria-label="Reply"
+                                      >
+                                        <Reply className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {canManageRoom && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleTogglePin(isPinned ? null : msg.id)}
+                                      className={`p-1 ${
+                                        isPinned
+                                          ? 'text-amber-700'
+                                          : 'text-slate-400 hover:text-amber-700'
+                                      }`}
+                                      title={isPinned ? 'Unpin message' : 'Pin message'}
+                                      aria-label={isPinned ? 'Unpin message' : 'Pin message'}
+                                    >
+                                      <Pin className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingMessageId(msg.id);
+                                        setEditingDraft(msg.body);
+                                      }}
+                                      className="p-1 text-slate-400 hover:text-blue-700"
+                                      title="Edit message"
+                                      aria-label="Edit message"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+
+                                  {canDelete && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteMessage(msg.id)}
+                                      className="p-1 text-slate-400 hover:text-rose-700"
+                                      title="Delete message"
+                                      aria-label="Delete message"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {replied && (
+                                <div className="pl-2.5 border-l-2 border-slate-300 text-[11px] text-slate-500 truncate">
+                                  <span className="font-semibold text-slate-700">
+                                    {replied.author.displayName}:
+                                  </span>{' '}
+                                  {replied.body || replied.attachmentName || 'Attachment'}
+                                </div>
+                              )}
+
+                              {editingMessageId === msg.id ? (
+                                <div className="flex items-center gap-2 pt-0.5">
+                                  <input
+                                    type="text"
+                                    autoFocus
+                                    value={editingDraft}
+                                    onChange={(e) => setEditingDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleSaveEdit(msg.id);
+                                      } else if (e.key === 'Escape') {
+                                        setEditingMessageId(null);
+                                      }
+                                    }}
+                                    className="flex-1 min-h-[34px] px-2.5 py-1 rounded-sm border border-blue-700 text-sm text-zinc-950 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveEdit(msg.id)}
+                                    className="min-h-[34px] px-3 rounded-sm bg-zinc-950 text-white text-xs font-semibold"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingMessageId(null)}
+                                    className="min-h-[34px] px-2.5 rounded-sm border border-slate-300 text-xs text-slate-600"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                msg.body && (
+                                  <p className="text-sm text-zinc-900 leading-relaxed whitespace-pre-wrap break-words">
+                                    {msg.body}
+                                  </p>
+                                )
+                              )}
+
+                              {safeAttachment &&
+                                (isImage ? (
+                                  <a
+                                    href={safeAttachment}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-block mt-1"
+                                  >
+                                    <img
+                                      src={safeAttachment}
+                                      alt={msg.attachmentName || 'Attachment'}
+                                      referrerPolicy="no-referrer"
+                                      className="max-w-full sm:max-w-xs max-h-60 rounded-sm border border-slate-200 object-cover"
+                                    />
+                                  </a>
+                                ) : (
+                                  <a
+                                    href={safeAttachment}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 mt-1 px-3 py-2 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-blue-700"
+                                  >
+                                    <FileText className="w-4 h-4 shrink-0" />
+                                    <span className="truncate max-w-[200px]">
+                                      {msg.attachmentName || 'Download attachment'}
+                                    </span>
+                                  </a>
+                                ))}
+
+                              {reactions.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                  {reactions.map((r) => {
+                                    const reactedByMe = Boolean(user && r.userIds.includes(user.id));
+                                    return (
+                                      <button
+                                        key={r.emoji}
+                                        type="button"
+                                        onClick={() => handleToggleReaction(msg.id, r.emoji)}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-xs tabular-nums transition-colors ${
+                                          reactedByMe
+                                            ? 'border-blue-700 bg-blue-50 text-blue-900 font-semibold'
+                                            : 'border-slate-200 bg-slate-50 hover:border-slate-300 text-zinc-800'
+                                        }`}
+                                      >
+                                        <span>{r.emoji}</span>
+                                        <span className="font-mono text-[11px]">{r.count}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+
+                  {/* Typing Indicator */}
+                  {typingList.length > 0 && (
+                    <div className="px-4 py-1 text-[11px] text-slate-500 border-t border-slate-100">
+                      {typingList.join(', ')} {typingList.length === 1 ? 'is' : 'are'} typing...
+                    </div>
+                  )}
+
+                  {/* Composer */}
+                  {user ? (
+                    <form
+                      onSubmit={handleSendMessage}
+                      className="border-t border-slate-200 p-2.5 sm:p-3 bg-white space-y-2 shrink-0"
+                    >
+                      {(replyTo || pendingAttachment) && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {replyTo && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-slate-100 text-slate-700">
+                              <Reply className="w-3 h-3" />
+                              <span>
+                                Replying to <strong>{replyTo.author.displayName}</strong>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setReplyTo(null)}
+                                className="text-slate-400 hover:text-zinc-950"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                          {pendingAttachment && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-blue-50 text-blue-800 border border-blue-200">
+                              <Paperclip className="w-3 h-3" />
+                              <span className="truncate max-w-[180px]">{pendingAttachment.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setPendingAttachment(null)}
+                                className="text-blue-700 hover:text-zinc-950"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-end gap-2">
+                        <button
+                          type="button"
+                          disabled={uploadingFile}
+                          onClick={() => attachInputRef.current?.click()}
+                          className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
+                          title="Attach image or file (up to 6 MB)"
+                          aria-label="Attach file"
+                        >
+                          <Paperclip className="w-4 h-4" />
+                        </button>
+                        <input
+                          ref={attachInputRef}
+                          type="file"
+                          onChange={(e) => void handleAttachmentPick(e)}
+                          className="hidden"
+                        />
+                        <input
+                          type="text"
+                          value={composerText}
+                          onChange={(e) => handleComposerChange(e.target.value)}
+                          maxLength={2000}
+                          placeholder={
+                            uploadingFile
+                              ? 'Uploading attachment...'
+                              : `Message ${activeRoom.kind === 'dm' ? activeRoom.name : `#${activeRoom.name}`}...`
+                          }
+                          className="flex-1 min-h-[42px] px-3 py-2 rounded-sm border border-slate-300 text-sm text-zinc-950 focus:outline-none focus:border-blue-700"
+                        />
+                        <button
+                          type="submit"
+                          disabled={(!composerText.trim() && !pendingAttachment) || uploadingFile}
+                          className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-40 transition-colors"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Send</span>
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="border-t border-slate-200 p-3.5 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+                      <p className="text-xs text-slate-600">
+                        Sign in to send messages, react, share files, and create groups.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openAuthModal('signin')}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold shrink-0"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Sign In</span>
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+                  <MessageSquare className="w-8 h-8 text-slate-300" />
+                  <p className="text-sm font-semibold text-zinc-950">Select or create a group</p>
+                  <p className="text-xs text-slate-500 max-w-sm">
+                    Pick a room from the sidebar or start a new community group to chat in real time.
+                  </p>
+                </div>
               )}
+            </section>
+
+            {/* Right Pane: Online & Group Members */}
+            {showMembersPane && activeRoom && (
+              <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-slate-200 bg-slate-50/40 overflow-y-auto p-3 space-y-5">
+                <div className="space-y-2">
+                  <h3 className="text-[11px] font-mono uppercase tracking-wider text-slate-500 px-1">
+                    Online Now ({onlineUsers.length})
+                  </h3>
+                  {onlineUsers.length === 0 ? (
+                    <p className="text-xs text-slate-400 px-1">No signed-in users here yet.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {onlineUsers.map((ou) => (
+                        <button
+                          key={ou.id}
+                          type="button"
+                          onClick={() =>
+                            setInspectProfile({
+                              ...ou,
+                              createdAt: new Date().toISOString(),
+                            })
+                          }
+                          className="w-full flex items-center gap-2 px-1.5 py-1.5 rounded-sm hover:bg-slate-200/60 text-left"
+                        >
+                          <UserAvatar
+                            name={ou.displayName}
+                            src={ou.avatarUrl}
+                            sizeClass="w-7 h-7 text-[10px] rounded-sm"
+                            online={true}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-zinc-950 truncate">
+                              {ou.displayName}
+                            </p>
+                            {ou.bio && (
+                              <p className="text-[10px] text-slate-500 truncate">{ou.bio}</p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2 border-t border-slate-200 pt-4">
+                  <h3 className="text-[11px] font-mono uppercase tracking-wider text-slate-500 px-1">
+                    Members ({members.length})
+                  </h3>
+                  {members.length === 0 ? (
+                    <p className="text-xs text-slate-400 px-1">No members listed yet.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {members.map((m) => (
+                        <button
+                          key={m.userId}
+                          type="button"
+                          onClick={() => setInspectProfile(m.profile)}
+                          className="w-full flex items-center gap-2 px-1.5 py-1.5 rounded-sm hover:bg-slate-200/60 text-left"
+                        >
+                          <UserAvatar
+                            name={m.profile.displayName}
+                            src={m.profile.avatarUrl}
+                            sizeClass="w-7 h-7 text-[10px] rounded-sm"
+                            online={onlineUserIds.has(m.userId) ? true : undefined}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-zinc-950 truncate">
+                              {m.profile.displayName}
+                            </p>
+                            <p className="text-[10px] font-mono text-slate-400 uppercase">
+                              {m.role}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
+          </div>
+        </>
+      )}
+
+      <CreateGroupModal
+        isOpen={createGroupOpen}
+        token={token}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={(room) => {
+          setRooms((prev) => [room, ...prev.filter((r) => r.id !== room.id)]);
+          setSelectedRoomId(room.id);
+          setActiveSection('chat');
+          setMobileShowChat(true);
+          showToast(`Group "${room.name}" created.`, 'success');
+        }}
+      />
+
+      <JoinGroupModal
+        isOpen={joinGroupOpen}
+        token={token}
+        onClose={() => setJoinGroupOpen(false)}
+        onJoined={async (groupId, name) => {
+          await loadRoomsAndProfiles();
+          setSelectedRoomId(groupId);
+          setActiveSection('chat');
+          setMobileShowChat(true);
+          showToast(`Joined "${name}".`, 'success');
+        }}
+      />
+
+      <GroupSettingsModal
+        isOpen={settingsOpen}
+        room={activeRoom}
+        members={members}
+        token={token}
+        currentUserId={user?.id}
+        onClose={() => setSettingsOpen(false)}
+        onUpdated={(patch) => {
+          if (!activeRoom) return;
+          setRooms((prev) => prev.map((r) => (r.id === activeRoom.id ? { ...r, ...patch } : r)));
+          showToast('Group settings updated.', 'success');
+        }}
+        onMemberKicked={(kickedId) => {
+          setMembers((prev) => prev.filter((m) => m.userId !== kickedId));
+          showToast('Member removed from group.', 'info');
+        }}
+      />
+
+      <MemberProfileModal
+        profile={inspectProfile}
+        currentUserId={user?.id}
+        isOnline={inspectProfile ? onlineUserIds.has(inspectProfile.id) : undefined}
+        onClose={() => setInspectProfile(null)}
+        onStartDm={(uid) => void handleStartDm(uid)}
+        onOpenProfile={(uid) => onNavigate?.('user', { userId: uid })}
+      />
+
+      {pendingDeleteGroup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60"
+          onClick={() => setPendingDeleteGroup(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="animate-modal-pop w-full max-w-sm rounded-sm bg-white border border-slate-300 shadow-xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-zinc-950">Delete Group?</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This will permanently remove{' '}
+              <strong className="text-zinc-950">{pendingDeleteGroup.name}</strong> and its message
+              history.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteGroup(null)}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-sm border border-slate-300 bg-white text-xs font-semibold text-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDeleteGroup()}
+                className="min-h-[36px] px-4 py-1.5 rounded-sm bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+              >
+                Delete Group
+              </button>
             </div>
           </div>
         </div>

@@ -21,6 +21,15 @@
         "requirements": { "type": "string", "maxLength": 1000 },
         "sha256": { "type": "string", "maxLength": 64, "pattern": "^([a-f0-9]{64})?$" },
         "md5": { "type": "string", "maxLength": 32, "pattern": "^([a-f0-9]{32})?$" },
+        "scanVerdict": { "type": "string", "maxLength": 20 },
+        "scanCertId": { "type": "string", "maxLength": 40 },
+        "scanRiskScore": { "type": "number" },
+        "scanConfidence": { "type": "number" },
+        "scanFindingsCount": { "type": "number" },
+        "scanDetectedType": { "type": "string", "maxLength": 100 },
+        "scanFileName": { "type": "string", "maxLength": 180 },
+        "scanFileSizeBytes": { "type": "number" },
+        "scannedAt": { "type": "string", "maxLength": 50 },
         "authorId": { "type": "string", "maxLength": 128 },
         "authorName": { "type": "string", "maxLength": 100 },
         "createdAt": { "type": "string", "maxLength": 50 },
@@ -374,6 +383,44 @@
         "createdAt": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "actorId", "actorEmail", "action", "targetType", "createdAt"]
+    },
+    "PublicCertificate": {
+      "title": "PublicCertificate",
+      "description": "Zero-PII public verification certificate ledger entry bound to SHA-256 and MD5 hashes.",
+      "type": "object",
+      "properties": {
+        "certId": { "type": "string", "maxLength": 40, "pattern": "^OBS-[A-F0-9]{6}-[A-F0-9]{6}$" },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "fileSize": { "type": "number" },
+        "detectedType": { "type": "string", "maxLength": 100 },
+        "verdict": { "type": "string", "maxLength": 20 },
+        "riskScore": { "type": "number" },
+        "confidence": { "type": "number" },
+        "findingsCount": { "type": "number" },
+        "filesAnalyzed": { "type": "number" },
+        "sha256": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "md5": { "type": "string", "maxLength": 32, "pattern": "^[a-f0-9]{32}$" },
+        "publisherName": { "type": "string", "maxLength": 80 },
+        "issuerId": { "type": "string", "maxLength": 128 },
+        "issuedAt": { "type": "string", "maxLength": 50 },
+        "resourceId": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "certId",
+        "fileName",
+        "fileSize",
+        "detectedType",
+        "verdict",
+        "riskScore",
+        "confidence",
+        "findingsCount",
+        "filesAnalyzed",
+        "sha256",
+        "md5",
+        "publisherName",
+        "issuerId",
+        "issuedAt"
+      ]
     }
   },
   "firestore": {
@@ -468,6 +515,10 @@
     "/adminLogs/{logId}": {
       "schema": "AdminLog",
       "description": "Immutable administrative security audit trail."
+    },
+    "/certificates/{certId}": {
+      "schema": "PublicCertificate",
+      "description": "Public verification certificates bound by OBS-* ID, SHA-256, and MD5."
     }
   }
 }

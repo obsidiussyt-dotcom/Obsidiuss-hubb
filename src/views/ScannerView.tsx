@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -17,16 +17,30 @@ import {
   Lock,
   ChevronDown,
   ChevronUp,
+  Crosshair,
+  FolderArchive,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   analyzeFileForMalware,
   analyzeTextForMalware,
+  matchSuspiciousLine,
+  formatDecompiledBundle,
   ScanReport,
   DecompiledEntry,
   ThreatSeverity,
+  SuspiciousLineMatch,
 } from '../utils/virusScanner';
+import { computeFileHashes } from '../utils/hashUtils';
+import { PublicCertificateRecord } from '../types';
+import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { SafetyCertificateModal } from '../components/SafetyCertificateModal';
+
+interface ScannerViewProps {
+  initialVerifyQuery?: string | null;
+  initialMode?: 'file' | 'paste' | 'verify' | null;
+}
 
 const EICAR_TEST_SAMPLE =
   'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
@@ -37,11 +51,66 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export const ScannerView: React.FC = () => {
-  const { showToast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+function certificateRecordToScanReport(record: PublicCertificateRecord): ScanReport {
+  return {
+    fileName: record.fileName,
+    fileSize: record.fileSize,
+    sha256: record.sha256,
+    md5: record.md5,
+    detectedType: record.detectedType,
+    isDotNet: false,
+    isPE: false,
+    isArchive: false,
+    isJavaArchive: false,
+    isAndroidApk: false,
+    hasAuthenticodeSignature: false,
+    entropy: 5.2,
+    packers: [],
+    peSections: [],
+    peImports: [],
+    peImportedApis: [],
+    verdict: record.verdict,
+    riskScore: record.riskScore,
+    confidence: record.confidence,
+    accuracyNote: 'Verified against public obsidiuss.bond certificate ledger.',
+    killChains: [],
+    capabilities: [],
+    falsePositiveNotes: [],
+    decodedPayloadsCount: 0,
+    scanDurationMs: 0,
+    filesAnalyzed: record.filesAnalyzed || 1,
+    findings: Array.from({ length: record.findingsCount || 0 }, (_, idx) => ({
+      id: `ledger-${idx}`,
+      ruleId: 'REGISTRY-SUMMARY',
+      title: 'Finding logged in published scan certificate',
+      category: 'Obfuscation & Crypter',
+      severity: 'low',
+      capability: 'OBFUSCATION',
+      filePath: record.fileName,
+      description: 'Original scan reported this finding count.',
+      evidence: 'Re-scan the local file above for full decompiled line evidence.',
+    })),
+    iocs: [],
+    entries: [],
+    androidPermissions: [],
+    permissionsAndHarm: [],
+  };
+}
 
-  const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
+export const ScannerView: React.FC<ScannerViewProps> = ({
+  initialVerifyQuery = null,
+  initialMode = null,
+}) => {
+  const { showToast } = useToast();
+  const { verifyCertificateLookup } = useData();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const verifyFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const pendingAutoJumpRef = useRef(false);
+
+  const [inputMode, setInputMode] = useState<'file' | 'paste' | 'verify'>(() =>
+    initialMode || (initialVerifyQuery ? 'verify' : 'file')
+  );
   const [pastedText, setPastedText] = useState('');
   const [pastedLabel, setPastedLabel] = useState('pasted-payload.ps1');
   const [isDragging, setIsDragging] = useState(false);
@@ -53,11 +122,55 @@ export const ScannerView: React.FC = () => {
   const [severityFilter, setSeverityFilter] = useState<'all' | ThreatSeverity>('all');
   const [entrySearch, setEntrySearch] = useState('');
   const [selectedEntryPath, setSelectedEntryPath] = useState<string | null>(null);
+  const [flaggedCursor, setFlaggedCursor] = useState(0);
   const [copiedHash, setCopiedHash] = useState(false);
   const [copiedMd5, setCopiedMd5] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedBundle, setCopiedBundle] = useState(false);
   const [showCertificate, setShowCertificate] = useState(false);
   const [showAllPermissions, setShowAllPermissions] = useState(false);
+
+  // Public Certificate Verification Ledger state
+  const [verifyQuery, setVerifyQuery] = useState(initialVerifyQuery || '');
+  const [verifyingRegistry, setVerifyingRegistry] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [verifiedRecords, setVerifiedRecords] = useState<PublicCertificateRecord[] | null>(null);
+  const [activeLedgerCert, setActiveLedgerCert] = useState<PublicCertificateRecord | null>(null);
+
+  const runCertificateLookup = useCallback(
+    async (rawQuery: string) => {
+      const cleaned = rawQuery.trim();
+      if (!cleaned) {
+        setVerifyError('Enter a Certificate ID (OBS-XXXXXX-YYYYYY), SHA-256 hash, or MD5 checksum.');
+        return;
+      }
+      setVerifyingRegistry(true);
+      setVerifyError(null);
+      setVerifiedRecords(null);
+      try {
+        const matches = await verifyCertificateLookup(cleaned);
+        setVerifiedRecords(matches);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unable to query public certificate ledger.';
+        setVerifyError(msg);
+      } finally {
+        setVerifyingRegistry(false);
+      }
+    },
+    [verifyCertificateLookup]
+  );
+
+  useEffect(() => {
+    if (initialVerifyQuery && initialVerifyQuery.trim()) {
+      setReport(null);
+      setInputMode('verify');
+      setVerifyQuery(initialVerifyQuery.trim());
+      void runCertificateLookup(initialVerifyQuery.trim());
+    } else if (initialMode) {
+      setReport(null);
+      setInputMode(initialMode);
+    }
+  }, [initialVerifyQuery, initialMode, runCertificateLookup]);
 
   const applyReport = (result: ScanReport) => {
     setReport(result);
@@ -65,6 +178,7 @@ export const ScannerView: React.FC = () => {
     setActiveTab(result.findings.length > 0 ? 'findings' : 'decompiler');
     setSeverityFilter('all');
     setEntrySearch('');
+    setFlaggedCursor(0);
     setShowCertificate(false);
     setShowAllPermissions(false);
   };
@@ -81,6 +195,31 @@ export const ScannerView: React.FC = () => {
       showToast(message, 'error');
     } finally {
       setScanning(false);
+    }
+  };
+
+  const handleVerifyLocalFileInRegistry = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setVerifyingRegistry(true);
+    setVerifyError(null);
+    try {
+      const { sha256 } = await computeFileHashes(file);
+      setVerifyQuery(sha256);
+      const matches = await verifyCertificateLookup(sha256);
+      setVerifiedRecords(matches);
+      if (matches.length > 0) {
+        showToast(`Verified certificate found for ${file.name}.`, 'success');
+      } else {
+        showToast('No public certificate registered for this exact SHA-256 yet.', 'info');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to hash file for verification.';
+      setVerifyError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setVerifyingRegistry(false);
     }
   };
 
@@ -168,6 +307,47 @@ export const ScannerView: React.FC = () => {
     );
   }, [report, selectedEntryPath, filteredEntries]);
 
+  const activeLines = useMemo(() => {
+    if (!activeEntry) return [];
+    return (activeEntry.decompiledSource || '// Empty or non-printable entry')
+      .split('\n')
+      .slice(0, 2500);
+  }, [activeEntry]);
+
+  const { lineMatches, flaggedLineIndices } = useMemo(() => {
+    const matches = new Map<number, SuspiciousLineMatch>();
+    const indices: number[] = [];
+    activeLines.forEach((line, idx) => {
+      const m = matchSuspiciousLine(line);
+      if (m) {
+        matches.set(idx, m);
+        indices.push(idx);
+      }
+    });
+    return { lineMatches: matches, flaggedLineIndices: indices };
+  }, [activeLines]);
+
+  useEffect(() => {
+    setFlaggedCursor(0);
+    if (activeTab === 'decompiler' && pendingAutoJumpRef.current && flaggedLineIndices.length > 0) {
+      const targetIdx = flaggedLineIndices[0];
+      pendingAutoJumpRef.current = false;
+      window.setTimeout(() => {
+        lineRefs.current[targetIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    } else if (activeTab === 'decompiler') {
+      pendingAutoJumpRef.current = false;
+    }
+  }, [activeEntry?.path, activeTab, flaggedLineIndices]);
+
+  const jumpToNextFlaggedLine = () => {
+    if (flaggedLineIndices.length === 0) return;
+    const nextCursor = (flaggedCursor + 1) % flaggedLineIndices.length;
+    setFlaggedCursor(nextCursor);
+    const lineIdx = flaggedLineIndices[nextCursor];
+    lineRefs.current[lineIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   const copyDecompiledCode = async () => {
     if (!activeEntry) return;
     try {
@@ -196,10 +376,43 @@ export const ScannerView: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const copyCleanSourceBundle = async () => {
+    if (!report) return;
+    const targetEntries = filteredEntries.length > 0 ? filteredEntries : report.entries;
+    if (targetEntries.length === 0) return;
+    try {
+      const bundle = formatDecompiledBundle(report, targetEntries);
+      await navigator.clipboard.writeText(bundle);
+      setCopiedBundle(true);
+      showToast(`Copied ${targetEntries.length} decompiled file(s) to clipboard.`, 'success');
+      window.setTimeout(() => setCopiedBundle(false), 1800);
+    } catch {
+      showToast('Could not copy full source bundle.', 'error');
+    }
+  };
+
+  const downloadCleanSourceBundle = () => {
+    if (!report) return;
+    const targetEntries = filteredEntries.length > 0 ? filteredEntries : report.entries;
+    if (targetEntries.length === 0) return;
+    const bundle = formatDecompiledBundle(report, targetEntries);
+    const safeName =
+      report.fileName.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-') || 'source';
+    const blob = new Blob([bundle], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeName}-decompiled-bundle.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Decompiled source bundle downloaded.', 'success');
+  };
+
   const jumpToDecompiledFile = (filePath: string) => {
     const matched = report?.entries.find(
       (e) => e.path === filePath || e.path.endsWith(` ${filePath}`) || e.path.endsWith(`/${filePath}`)
     );
+    pendingAutoJumpRef.current = true;
     if (matched) {
       setSelectedEntryPath(matched.path);
     }
@@ -292,11 +505,11 @@ export const ScannerView: React.FC = () => {
         accept=".exe,.dll,.jar,.apk,.zip,.mcpack,.mrpack,.class,.ps1,.bat,.cmd,.vbs,.js,.py,.msi,.scr,.lnk,.hta,.wsf,.html,.svg,.reg,.txt,.json"
       />
 
-      {/* Upload Dropzone or Paste Script Mode */}
+      {/* Upload Dropzone, Paste Script Mode, or Public Certificate Lookup */}
       {!report && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-md bg-slate-100 border border-slate-200">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-md bg-slate-100 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setInputMode('file')}
@@ -318,6 +531,18 @@ export const ScannerView: React.FC = () => {
                 }`}
               >
                 Paste Script / Payload
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('verify')}
+                className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
+                  inputMode === 'verify'
+                    ? 'bg-blue-700 text-white'
+                    : 'text-slate-600 hover:text-zinc-950'
+                }`}
+              >
+                <BadgeCheck className="w-3.5 h-3.5" />
+                <span>Verify Certificate</span>
               </button>
             </div>
 
@@ -372,7 +597,7 @@ export const ScannerView: React.FC = () => {
                 <span className="font-mono text-zinc-900">.lnk / .ps1 / .bat / .py</span>. Analyzed 100% locally in your browser.
               </p>
             </div>
-          ) : (
+          ) : inputMode === 'paste' ? (
             <div className="rounded-md border border-slate-200 bg-white p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -418,6 +643,164 @@ export const ScannerView: React.FC = () => {
                   {scanning ? 'Deobfuscating & Scanning...' : 'Scan Pasted Content'}
                 </button>
               </div>
+            </div>
+          ) : (
+            <div className="rounded-md border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-zinc-950">
+                    Public Safety Certificate Verification Registry
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Confirm whether a <span className="font-mono font-semibold">scanned by obsidiuss.bond</span> certificate or file digest is registered on our public ledger.
+                  </p>
+                </div>
+
+                <div>
+                  <input
+                    ref={verifyFileInputRef}
+                    type="file"
+                    onChange={handleVerifyLocalFileInRegistry}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={verifyingRegistry}
+                    onClick={() => verifyFileInputRef.current?.click()}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-zinc-900 text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Check Local File Hash</span>
+                  </button>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runCertificateLookup(verifyQuery);
+                }}
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <input
+                  type="text"
+                  value={verifyQuery}
+                  onChange={(e) => setVerifyQuery(e.target.value)}
+                  placeholder="Enter Cert ID (OBS-XXXXXX-YYYYYY), 64-char SHA-256, or 32-char MD5..."
+                  className="flex-1 min-h-[42px] px-3.5 py-2 rounded-md border border-slate-300 bg-slate-50 font-mono text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
+                />
+                <button
+                  type="submit"
+                  disabled={verifyingRegistry}
+                  className="min-h-[42px] px-5 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+                >
+                  {verifyingRegistry ? 'Checking Ledger...' : 'Verify Certificate'}
+                </button>
+              </form>
+
+              {verifyError && (
+                <div className="p-3.5 rounded-md border border-rose-200 bg-rose-50 text-xs text-rose-800">
+                  {verifyError}
+                </div>
+              )}
+
+              {verifiedRecords && verifiedRecords.length === 0 && (
+                <div className="p-6 rounded-md border border-slate-200 bg-slate-50 text-center space-y-2.5">
+                  <ShieldAlert className="w-7 h-7 text-amber-600 mx-auto" />
+                  <p className="text-sm font-bold text-zinc-950">
+                    No Matching Certificate Found in Public Ledger
+                  </p>
+                  <p className="text-xs text-slate-600 max-w-md mx-auto">
+                    Either the issuer did not register this scan certificate publicly, or the certificate ID / file checksum was modified.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setInputMode('file')}
+                    className="mt-1 px-4 py-2 rounded-md bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    Scan File Locally Instead
+                  </button>
+                </div>
+              )}
+
+              {verifiedRecords && verifiedRecords.length > 0 && (
+                <div className="space-y-3">
+                  {verifiedRecords.map((rec) => {
+                    const isThreatRec = rec.verdict === 'MALICIOUS' || rec.verdict === 'SUSPICIOUS';
+                    return (
+                      <div
+                        key={rec.certId}
+                        className={`rounded-md border p-4 sm:p-5 space-y-3 ${
+                          isThreatRec
+                            ? 'border-rose-200 bg-rose-50/70 text-rose-950'
+                            : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {isThreatRec ? (
+                              <ShieldAlert className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+                            ) : (
+                              <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
+                                <span className="font-bold">
+                                  GENUINE OBSIDIUSS.BOND RECORD · {rec.certId}
+                                </span>
+                                <span>·</span>
+                                <span className="font-bold">{rec.verdict}</span>
+                              </div>
+                              <h3 className="font-display text-base font-bold text-zinc-950 break-all mt-0.5">
+                                {rec.fileName}
+                              </h3>
+                              <p className="text-xs opacity-85 mt-0.5">
+                                {rec.detectedType} · {formatBytes(rec.fileSize)} · Verified by{' '}
+                                <span className="font-semibold">{rec.publisherName}</span> on{' '}
+                                {new Date(rec.issuedAt).toUTCString()}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setActiveLedgerCert(rec)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white hover:bg-zinc-950 text-zinc-950 hover:text-white border border-slate-300 text-xs font-semibold transition-colors"
+                            >
+                              <Award className="w-3.5 h-3.5" />
+                              <span>View Certificate</span>
+                            </button>
+                            <a
+                              href={`https://www.virustotal.com/gui/file/${rec.sha256}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-md bg-white border border-slate-300 text-xs font-semibold text-blue-700 hover:bg-slate-50"
+                            >
+                              <span>VirusTotal</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono bg-white/80 border border-black/10 rounded p-3">
+                          <div className="break-all">
+                            <span className="text-slate-500 block text-[11px]">SHA-256</span>
+                            <span className="text-zinc-950">{rec.sha256}</span>
+                          </div>
+                          <div className="break-all">
+                            <span className="text-slate-500 block text-[11px]">
+                              MD5 · Risk {rec.riskScore}/100 · {rec.confidence}% Confidence ·{' '}
+                              {rec.findingsCount} Findings
+                            </span>
+                            <span className="text-zinc-950">{rec.md5}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -814,8 +1197,8 @@ export const ScannerView: React.FC = () => {
           {activeTab === 'decompiler' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 border border-slate-200 rounded-md overflow-hidden bg-white">
               {/* Left File Tree */}
-              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50 flex flex-col max-h-[480px] lg:max-h-[620px]">
-                <div className="p-3 border-b border-slate-200 bg-white">
+              <div className="lg:col-span-4 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50 flex flex-col max-h-[480px] lg:max-h-[620px]">
+                <div className="p-3 border-b border-slate-200 bg-white space-y-2">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
@@ -825,6 +1208,35 @@ export const ScannerView: React.FC = () => {
                       placeholder="Filter decompiled files or strings..."
                       className="w-full pl-8 pr-3 py-1.5 rounded border border-slate-200 bg-slate-50 text-xs text-zinc-950 focus:bg-white focus:outline-none focus:border-blue-700"
                     />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono text-slate-500 tabular-nums">
+                      {filteredEntries.length} / {report.entries.length} files
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void copyCleanSourceBundle()}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-zinc-900 font-semibold transition-colors"
+                        title="Copy all filtered decompiled files into one clean source bundle"
+                      >
+                        {copiedBundle ? (
+                          <Check className="w-3 h-3 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedBundle ? 'Bundle Copied' : 'Copy Bundle'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadCleanSourceBundle}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-zinc-900 font-semibold transition-colors"
+                        title="Download all filtered decompiled files as a single annotated text bundle"
+                      >
+                        <FolderArchive className="w-3 h-3" />
+                        <span>Export</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -866,10 +1278,10 @@ export const ScannerView: React.FC = () => {
               </div>
 
               {/* Right Decompiled Source Pane */}
-              <div className="lg:col-span-8 flex flex-col max-h-[620px] bg-zinc-950 text-slate-100">
+              <div className="lg:col-span-8 min-w-0 flex flex-col min-h-[420px] lg:h-[620px] max-h-[620px] bg-zinc-950 text-slate-100">
                 {activeEntry ? (
                   <>
-                    <div className="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between gap-3 bg-zinc-900">
+                    <div className="px-4 py-2.5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-900">
                       <div className="flex items-center gap-2 min-w-0">
                         <FileCode2 className="w-4 h-4 text-blue-400 shrink-0" />
                         <span className="font-mono text-xs text-white truncate">
@@ -881,7 +1293,20 @@ export const ScannerView: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {flaggedLineIndices.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={jumpToNextFlaggedLine}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-700/70 text-xs font-mono text-rose-200 transition-colors shrink-0"
+                            title="Jump to next suspicious call line"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                            <span>
+                              Jump to Flag ({flaggedCursor + 1}/{flaggedLineIndices.length})
+                            </span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={downloadDecompiledCode}
@@ -901,19 +1326,54 @@ export const ScannerView: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-200">
-                      {(activeEntry.decompiledSource || '// Empty or non-printable entry')
-                        .split('\n')
-                        .slice(0, 2500)
-                        .map((line, i) => (
-                          <div key={i} className="flex items-start gap-4 hover:bg-zinc-900/70 px-1 rounded">
-                            <span className="select-none text-zinc-600 tabular-nums w-8 text-right shrink-0">
+                      {activeLines.map((line, i) => {
+                        const match = lineMatches.get(i);
+                        const isCritOrHigh =
+                          match && (match.severity === 'critical' || match.severity === 'high');
+                        return (
+                          <div
+                            key={i}
+                            ref={(el) => {
+                              if (el) lineRefs.current[i] = el;
+                              else delete lineRefs.current[i];
+                            }}
+                            className={`flex items-start gap-4 px-1.5 py-0.5 rounded ${
+                              match
+                                ? isCritOrHigh
+                                  ? 'bg-rose-950/65 border-l-2 border-rose-500 text-rose-100'
+                                  : 'bg-amber-950/45 border-l-2 border-amber-400 text-amber-100'
+                                : 'hover:bg-zinc-900/70'
+                            }`}
+                          >
+                            <span
+                              className={`select-none tabular-nums w-8 text-right shrink-0 ${
+                                match
+                                  ? isCritOrHigh
+                                    ? 'text-rose-400 font-bold'
+                                    : 'text-amber-300 font-bold'
+                                  : 'text-zinc-600'
+                              }`}
+                            >
                               {i + 1}
                             </span>
                             <span className="whitespace-pre-wrap break-all flex-1">
                               {line || ' '}
                             </span>
+                            {match && (
+                              <span
+                                className={`shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                                  isCritOrHigh
+                                    ? 'bg-rose-900/70 border-rose-700 text-rose-200'
+                                    : 'bg-amber-900/60 border-amber-700 text-amber-200'
+                                }`}
+                                title={match.title}
+                              >
+                                {match.ruleId}
+                              </span>
+                            )}
                           </div>
-                        ))}
+                        );
+                      })}
                     </div>
                   </>
                 ) : (
@@ -1037,7 +1497,27 @@ export const ScannerView: React.FC = () => {
       )}
 
       {showCertificate && report && (
-        <SafetyCertificateModal report={report} onClose={() => setShowCertificate(false)} />
+        <SafetyCertificateModal
+          report={report}
+          onClose={() => setShowCertificate(false)}
+          onVerifyInRegistry={(cid) => {
+            setShowCertificate(false);
+            setReport(null);
+            setInputMode('verify');
+            setVerifyQuery(cid);
+            void runCertificateLookup(cid);
+          }}
+        />
+      )}
+
+      {activeLedgerCert && (
+        <SafetyCertificateModal
+          report={certificateRecordToScanReport(activeLedgerCert)}
+          onClose={() => setActiveLedgerCert(null)}
+          initialPublisherName={activeLedgerCert.publisherName}
+          initialIssuedAtIso={activeLedgerCert.issuedAt}
+          resourceId={activeLedgerCert.resourceId}
+        />
       )}
     </div>
   );

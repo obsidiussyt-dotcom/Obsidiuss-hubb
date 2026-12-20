@@ -696,7 +696,9 @@ async function verifySupabaseAdminFromRequest(
   try {
     const { data, error } = await client.auth.getUser(token);
     if (error || !data?.user) {
-      supabaseAdminCache.set(cacheKey, { isAdmin: false, email: '', expiresAt: now + 10_000 });
+      if (error && (error.status === 401 || error.status === 403)) {
+        supabaseAdminCache.set(cacheKey, { isAdmin: false, email: '', expiresAt: now + 5_000 });
+      }
       return { isAdmin: false, email: '' };
     }
     const email = (data.user.email || '').trim().toLowerCase();
@@ -850,63 +852,70 @@ async function startServer() {
           return res.status(400).json({ ok: false, message: 'Invalid storage target path.' });
         }
 
-        await fsp.writeFile(safeTarget.fullPath, body);
-        const sha256 = crypto.createHash('sha256').update(body).digest('hex');
-        const md5 = crypto.createHash('md5').update(body).digest('hex');
-        const mimeType = req.header('content-type') || getMimeType(safeTarget.fileName);
-        let finalUrl = `/files/${encodeURIComponent(safeTarget.folder)}/${encodeURIComponent(safeTarget.fileName)}`;
-        let storageSource: 'disk' | 'supabase' = 'disk';
-        let supabaseError: string | undefined;
-        const createdAt = new Date().toISOString();
-
         const adminClient = getSupabaseAdminClient();
         const userToken = supaUser.token || extractSupabaseToken(req);
         const storageClient = adminClient || (userToken ? createUserScopedClient(userToken) : null);
 
-        if (storageClient) {
-          try {
-            const storagePath = `${safeTarget.folder}/${safeTarget.fileName}`;
-            const { error: upErr } = await storageClient.storage
-              .from(SUPABASE_BUCKET)
-              .upload(storagePath, body, {
-                contentType: mimeType,
-                upsert: true,
-              });
-            if (upErr) {
-              supabaseError = upErr.message;
-            } else {
-              const { data: pubData } = storageClient.storage
-                .from(SUPABASE_BUCKET)
-                .getPublicUrl(storagePath);
-              if (pubData?.publicUrl) {
-                finalUrl = pubData.publicUrl;
-                storageSource = 'supabase';
-                const { error: metaErr } = await storageClient.from('hub_files').upsert(
-                  {
-                    folder: safeTarget.folder,
-                    file_name: safeTarget.fileName,
-                    original_name: originalName,
-                    storage_path: storagePath,
-                    public_url: finalUrl,
-                    size_bytes: body.length,
-                    sha256,
-                    md5,
-                    mime_type: mimeType,
-                    created_at: createdAt,
-                  },
-                  { onConflict: 'storage_path' }
-                );
-                if (metaErr) {
-                  supabaseError = metaErr.message;
-                }
-              }
-            }
-          } catch (err: unknown) {
-            supabaseError = err instanceof Error ? err.message : 'Supabase Storage upload failed.';
+        if (!storageClient) {
+          return res.status(503).json({
+            ok: false,
+            message:
+              'Supabase Storage is required for uploads. Sign in with your admin account or check SUPABASE_SECRET_KEY.',
+          });
+        }
+
+        const sha256 = crypto.createHash('sha256').update(body).digest('hex');
+        const md5 = crypto.createHash('md5').update(body).digest('hex');
+        const mimeType = req.header('content-type') || getMimeType(safeTarget.fileName);
+        const createdAt = new Date().toISOString();
+        const storagePath = `${safeTarget.folder}/${safeTarget.fileName}`;
+
+        const { error: upErr } = await storageClient.storage
+          .from(SUPABASE_BUCKET)
+          .upload(storagePath, body, {
+            contentType: mimeType,
+            upsert: true,
+          });
+        if (upErr) {
+          return res.status(400).json({
+            ok: false,
+            message: `Supabase Storage upload failed: ${upErr.message}`,
+          });
+        }
+
+        const { data: pubData } = storageClient.storage
+          .from(SUPABASE_BUCKET)
+          .getPublicUrl(storagePath);
+        const finalUrl = pubData?.publicUrl || '';
+        if (!finalUrl) {
+          return res.status(500).json({
+            ok: false,
+            message: 'File uploaded to Supabase Storage, but public URL could not be generated.',
+          });
+        }
+
+        let supabaseError: string | undefined;
+        try {
+          const { error: metaErr } = await storageClient.from('hub_files').upsert(
+            {
+              folder: safeTarget.folder,
+              file_name: safeTarget.fileName,
+              original_name: originalName,
+              storage_path: storagePath,
+              public_url: finalUrl,
+              size_bytes: body.length,
+              sha256,
+              md5,
+              mime_type: mimeType,
+              created_at: createdAt,
+            },
+            { onConflict: 'storage_path' }
+          );
+          if (metaErr) {
+            supabaseError = metaErr.message;
           }
-        } else {
-          supabaseError =
-            'Sign in with your admin Supabase account (obsidiussyt@gmail.com) or add SUPABASE_SECRET_KEY to upload to Supabase Storage.';
+        } catch (err: unknown) {
+          supabaseError = err instanceof Error ? err.message : 'Unable to save file metadata.';
         }
 
         return res.status(201).json({
@@ -921,14 +930,14 @@ async function startServer() {
             md5,
             createdAt,
             source: 'disk',
-            storageBackend: storageSource,
+            storageBackend: 'supabase',
             ...(supabaseError ? { supabaseError } : {}),
           },
         });
       } catch (err: unknown) {
         return res.status(500).json({
           ok: false,
-          message: err instanceof Error ? err.message : 'Failed to save file on disk.',
+          message: err instanceof Error ? err.message : 'Failed to upload file to Supabase Storage.',
         });
       }
     }
@@ -999,29 +1008,7 @@ async function startServer() {
 
   app.get('/api/files', async (_req: ExpressRequest, res: ExpressResponse) => {
     try {
-      await ensureStorageDirs();
       const itemsMap = new Map<string, Record<string, unknown>>();
-      for (const folder of ALLOWED_FOLDERS) {
-        const dirPath = path.join(FILES_ROOT, folder);
-        const entries = await fsp.readdir(dirPath, { withFileTypes: true });
-        for (const entry of entries) {
-          if (!entry.isFile()) continue;
-          const filePath = path.join(dirPath, entry.name);
-          const stat = await fsp.stat(filePath);
-          const underscoreIdx = entry.name.indexOf('_');
-          const originalName = underscoreIdx >= 0 ? entry.name.slice(underscoreIdx + 1) : entry.name;
-          itemsMap.set(`${folder}/${entry.name}`, {
-            name: entry.name,
-            originalName,
-            folder,
-            url: `/files/${encodeURIComponent(folder)}/${encodeURIComponent(entry.name)}`,
-            size: stat.size,
-            createdAt: stat.birthtime?.toISOString() || stat.mtime.toISOString(),
-            source: 'disk',
-          });
-        }
-      }
-
       const client = getSupabaseAdminClient() || getSupabasePublicClient();
       if (client) {
         try {
@@ -1043,11 +1030,44 @@ async function startServer() {
                 md5: row.md5 || undefined,
                 createdAt: String(row.created_at || new Date().toISOString()),
                 source: 'disk',
+                storageBackend: 'supabase',
               });
             }
           }
         } catch {
           // ignore if hub_files table isn't created yet
+        }
+
+        // Also include objects stored directly in obsidiuss-files (e.g., avatars/uploads without hub_files row)
+        for (const folder of ALLOWED_FOLDERS) {
+          try {
+            const { data: objs } = await client.storage
+              .from(SUPABASE_BUCKET)
+              .list(folder, { limit: 100 });
+            if (Array.isArray(objs)) {
+              for (const obj of objs) {
+                if (!obj.name || obj.id === null) continue;
+                const key = `${folder}/${obj.name}`;
+                if (itemsMap.has(key)) continue;
+                const { data: pubData } = client.storage
+                  .from(SUPABASE_BUCKET)
+                  .getPublicUrl(key);
+                const underscoreIdx = obj.name.indexOf('_');
+                itemsMap.set(key, {
+                  name: obj.name,
+                  originalName: underscoreIdx >= 0 ? obj.name.slice(underscoreIdx + 1) : obj.name,
+                  folder,
+                  url: pubData?.publicUrl || '',
+                  size: Number((obj.metadata as { size?: number } | null)?.size || 0),
+                  createdAt: String(obj.created_at || obj.updated_at || new Date().toISOString()),
+                  source: 'disk',
+                  storageBackend: 'supabase',
+                });
+              }
+            }
+          } catch {
+            // ignore empty/unreadable folder
+          }
         }
       }
 
@@ -1057,7 +1077,7 @@ async function startServer() {
     } catch (err: unknown) {
       return res.status(500).json({
         ok: false,
-        message: err instanceof Error ? err.message : 'Unable to list files.',
+        message: err instanceof Error ? err.message : 'Unable to list Supabase files.',
       });
     }
   });
@@ -1067,7 +1087,7 @@ async function startServer() {
       const auth = await readAdminAuthState();
       const adminSession = await resolveAdminSession(req, auth, true);
       if (!adminSession.isAdmin) {
-        return res.status(401).json({ ok: false, message: 'Admin authentication required to delete disk files.' });
+        return res.status(401).json({ ok: false, message: 'Admin authentication required to delete files.' });
       }
       const target = getSafeFilePath(req.params.folder || '', req.params.filename || '');
       if (!target) {
@@ -1075,12 +1095,6 @@ async function startServer() {
       }
 
       let deletedSomething = false;
-      try {
-        await fsp.unlink(target.fullPath);
-        deletedSomething = true;
-      } catch {
-        // may only exist in Supabase Storage
-      }
 
       const adminClient = getSupabaseAdminClient();
       const supaToken = extractSupabaseToken(req);
@@ -1876,6 +1890,10 @@ async function startServer() {
     getSupabasePublicClient,
     getSupabaseAdminClient,
     getAdminEmailAllowlist,
+    isAdminPasscodeRequest: async (req) => {
+      const auth = await readAdminAuthState();
+      return isAdminAuthenticatedRequest(req, auth, true);
+    },
   });
 
   app.get('/api/config/public', (_req: ExpressRequest, res: ExpressResponse) => {
@@ -1899,7 +1917,7 @@ async function startServer() {
     const distDir = path.resolve(__dirname, 'dist');
     const indexHtmlPath = path.join(distDir, 'index.html');
     app.use(express.static(distDir, { index: false }));
-    app.get('*', async (_req: ExpressRequest, res: ExpressResponse) => {
+    app.get('*', async (req: ExpressRequest, res: ExpressResponse) => {
       try {
         const rawHtml = await fsp.readFile(indexHtmlPath, 'utf8');
         const cfg = getSupabaseConfig();
@@ -1908,9 +1926,29 @@ async function startServer() {
           supabasePublishableKey: cfg.publishableKey,
         }).replace(/</g, '\\u003c');
         const tag = `<script>window.__OBSIDIUSS_PUBLIC_CONFIG__=${safePayload};</script>`;
-        const html = rawHtml.includes('</head>')
-          ? rawHtml.replace('</head>', `    ${tag}\n  </head>`)
-          : `${tag}${rawHtml}`;
+
+        const defaultOrigin = 'https://ais-pre-btt4o3gsdkb7ngnrrf5eqd-115486395813.asia-southeast1.run.app';
+        const envOrigin = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+        const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+        const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+        const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+        const safeHost = /^[a-zA-Z0-9.:-]+$/.test(rawHost) ? rawHost : '';
+        const origin = envOrigin || (safeHost ? `${proto}://${safeHost}` : defaultOrigin);
+
+        const safePath = /^\/[a-zA-Z0-9/_-]*$/.test(req.path || '/') ? req.path || '/' : '/';
+        const pageUrl = `${origin}${safePath}`;
+        const ogImageUrl = `${origin}/og-image.png`;
+
+        let html = rawHtml
+          .replace(/href="https:\/\/ais-pre-[^"]+\/"/g, `href="${pageUrl}"`)
+          .replace(/content="https:\/\/ais-pre-[^"]+\/"/g, `content="${pageUrl}"`)
+          .replace(/content="https:\/\/ais-pre-[^"]+\/og-image\.png"/g, `content="${ogImageUrl}"`)
+          .replace(/"url":\s*"https:\/\/ais-pre-[^"]+\/"/g, `"url": "${origin}/"`)
+          .replace(/"image":\s*"https:\/\/ais-pre-[^"]+\/og-image\.png"/g, `"image": "${ogImageUrl}"`);
+
+        html = html.includes('</head>')
+          ? html.replace('</head>', `    ${tag}\n  </head>`)
+          : `${tag}${html}`;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         res.send(html);

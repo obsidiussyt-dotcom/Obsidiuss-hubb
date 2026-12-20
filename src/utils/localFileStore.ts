@@ -1,5 +1,8 @@
 import { StoredFileItem } from '../types';
 import { computeFileHashes } from './hashUtils';
+import { ensureSupabaseClient } from './supabaseClient';
+
+const SUPABASE_BUCKET = 'obsidiuss-files';
 
 export interface UploadProgressInfo {
   percent: number;
@@ -281,25 +284,83 @@ export async function uploadFileToLocalStorage(
   } catch (err: any) {
     if (err?.name === 'AbortError' || err?.noFallback) throw err;
 
-    // Static hosting fallback: store in browser IndexedDB (and compact images as data URL)
-    if (fileToUpload.size <= 25 * 1024 * 1024 || options?.allowDataUrlFallback) {
-      let hashes: { sha256: string; md5: string } | undefined;
-      try {
-        hashes = await computeFileHashes(fileToUpload);
-      } catch {
-        // non-fatal
-      }
-      const saved = await saveBlobToIndexedDB(fileToUpload, folder, hashes);
-      options?.onProgress?.({
-        percent: 100,
-        transferredBytes: fileToUpload.size,
-        totalBytes: fileToUpload.size,
-        stage: 'saving',
-      });
-      return saved;
+    // Fallback when Express /api/files/upload is unreachable (e.g., static deploy): upload directly to Supabase Storage
+    const client = await ensureSupabaseClient();
+    if (!client) {
+      throw new Error('Unable to reach server or Supabase Storage. Please check your connection.');
     }
 
-    throw err;
+    const { data: authData, error: authErr } = await client.auth.getUser();
+    if (authErr || !authData?.user) {
+      throw new Error('Sign in required to upload files directly to Supabase Storage.');
+    }
+
+    const safeName = fileToUpload.name.replace(/[^a-zA-Z0-9._-]+/g, '_') || 'file.bin';
+    const storedName = `${Date.now()}_${safeName}`;
+    const storagePath = `${folder}/${storedName}`;
+
+    const { error: upErr } = await client.storage
+      .from(SUPABASE_BUCKET)
+      .upload(storagePath, fileToUpload, {
+        contentType: fileToUpload.type || 'application/octet-stream',
+        upsert: false,
+      });
+    if (upErr) {
+      throw new Error(`Supabase Storage upload failed: ${upErr.message}`);
+    }
+
+    const { data: pubData } = client.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath);
+    if (!pubData?.publicUrl) {
+      throw new Error('File uploaded to Supabase Storage, but public URL could not be generated.');
+    }
+
+    let hashes: { sha256: string; md5: string } | undefined;
+    try {
+      hashes = await computeFileHashes(fileToUpload);
+    } catch {
+      // non-fatal
+    }
+
+    const createdAt = new Date().toISOString();
+    try {
+      await client.from('hub_files').upsert(
+        {
+          folder,
+          file_name: storedName,
+          original_name: fileToUpload.name,
+          storage_path: storagePath,
+          public_url: pubData.publicUrl,
+          size_bytes: fileToUpload.size,
+          sha256: hashes?.sha256 || null,
+          md5: hashes?.md5 || null,
+          mime_type: fileToUpload.type || 'application/octet-stream',
+          created_at: createdAt,
+        },
+        { onConflict: 'storage_path' }
+      );
+    } catch {
+      // metadata row optional if RLS restricts non-admin folders
+    }
+
+    options?.onProgress?.({
+      percent: 100,
+      transferredBytes: fileToUpload.size,
+      totalBytes: fileToUpload.size,
+      stage: 'saving',
+    });
+
+    return {
+      name: storedName,
+      originalName: fileToUpload.name,
+      folder,
+      url: pubData.publicUrl,
+      size: fileToUpload.size,
+      sha256: hashes?.sha256,
+      md5: hashes?.md5,
+      createdAt,
+      source: 'disk',
+      storageBackend: 'supabase',
+    };
   }
 }
 

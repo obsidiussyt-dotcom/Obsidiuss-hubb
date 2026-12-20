@@ -138,7 +138,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   setCurrentTab,
 }) => {
   const { displayName } = useLocalPrefs();
-  const { openAuthModal, signOut: signOutSupabase } = useAuth();
+  const { user, session, openAuthModal, signOut: signOutSupabase } = useAuth();
   const {
     isAdmin,
     adminAuthSource,
@@ -147,11 +147,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     adminEnvManaged,
     adminLoading,
     adminLockedUntil,
+    adminSyncError,
+    clearAdminSyncError,
     supabaseStatus,
     setupAdminPasscode,
     loginAdmin,
     logoutAdmin,
     changeAdminPasscode,
+    refreshAdminStatus,
     refreshSupabaseStatus,
     pushHubToSupabase,
     resources,
@@ -413,20 +416,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         setReelVideoUrl(url);
       }
 
-      if (saved.storageBackend === 'supabase') {
-        showToast(
-          saved.supabaseError
-            ? `Uploaded to Supabase Storage (metadata note: ${saved.supabaseError})`
-            : 'Uploaded to Supabase Storage.',
-          saved.supabaseError ? 'info' : 'success'
-        );
-      } else if (url.startsWith('data:')) {
-        showToast('Image compressed and saved to browser File Vault.', 'success');
-      } else if (saved.supabaseError) {
-        showToast(`Saved to server disk. Supabase skipped: ${saved.supabaseError}`, 'info');
-      } else {
-        showToast('File saved to /storage/files/ on disk.', 'success');
-      }
+      showToast(
+        saved.supabaseError
+          ? `Uploaded to Supabase Storage (metadata note: ${saved.supabaseError})`
+          : 'Uploaded to Supabase Storage.',
+        saved.supabaseError ? 'info' : 'success'
+      );
     } catch (err: any) {
       if (err?.name === 'AbortError') {
         showToast('Upload cancelled.', 'info');
@@ -1282,13 +1277,33 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           )}
 
           <div className="pt-3 border-t border-slate-100 space-y-2.5">
-            <button
-              type="button"
-              onClick={() => openAuthModal('signin')}
-              className="w-full min-h-[38px] px-4 py-2 rounded-md border border-slate-200 bg-slate-50 hover:border-zinc-950 text-zinc-900 text-xs font-semibold transition-colors"
-            >
-              Owner? Sign in with Supabase Account
-            </button>
+            {user?.email?.toLowerCase() === 'obsidiussyt@gmail.com' &&
+            Boolean(user.email_confirmed_at || (user as { confirmed_at?: string }).confirmed_at) ? (
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={async () => {
+                  setAuthError('');
+                  setAuthSubmitting(true);
+                  try {
+                    await refreshAdminStatus(session?.access_token);
+                  } finally {
+                    setAuthSubmitting(false);
+                  }
+                }}
+                className="w-full min-h-[38px] px-4 py-2 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                {authSubmitting ? 'Verifying...' : `Unlock as ${user.email}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal('signin')}
+                className="w-full min-h-[38px] px-4 py-2 rounded-md border border-slate-200 bg-slate-50 hover:border-zinc-950 text-zinc-900 text-xs font-semibold transition-colors"
+              >
+                Owner? Sign in with Supabase Account
+              </button>
+            )}
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400">
                 {adminEnvManaged ? 'Managed via ADMIN_PASSCODE env' : 'Scrypt hash + persisted lockout'}
@@ -1309,6 +1324,33 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      {adminSyncError && (
+        <div className="p-3.5 rounded-md border border-amber-300 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs font-medium text-amber-900">{adminSyncError}</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                await refreshAdminStatus(session?.access_token);
+                clearAdminSyncError();
+              }}
+              className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded bg-zinc-950 hover:bg-blue-700 text-white text-xs font-semibold"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Refresh Access</span>
+            </button>
+            <button
+              type="button"
+              onClick={clearAdminSyncError}
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded border border-amber-300 text-amber-900 hover:bg-amber-100"
+              aria-label="Dismiss warning"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-lg bg-white border border-slate-200">
         <div className="flex items-center gap-4">
@@ -1326,10 +1368,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   {supabaseStatus?.syncMode === 'full'
                     ? 'Supabase Cloud Sync'
                     : supabaseStatus?.connected
-                    ? 'Supabase Connected · Local Vault'
-                    : storageMode === 'disk'
-                    ? 'Local Disk Storage'
-                    : 'Browser Vault'}
+                    ? 'Supabase Connected'
+                    : 'Supabase Not Connected'}
                 </span>
               </span>
             </div>
@@ -1347,11 +1387,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </>
               ) : null}
               <span className="font-mono text-zinc-900">
-                {supabaseStatus?.syncMode === 'full'
+                {supabaseStatus?.connected
                   ? 'Postgres + Storage bucket active'
-                  : storageMode === 'disk'
-                  ? '/storage/files/'
-                  : 'IndexedDB + localStorage'}
+                  : 'Waiting for Supabase connection'}
               </span>
             </p>
           </div>

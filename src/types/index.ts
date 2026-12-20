@@ -368,3 +368,14 @@ export interface ChatPresenceUser {
   bio: string;
   role: 'member' | 'admin';
 }
+
+export interface ChatMuteRecord {
+  id: string;
+  userId: string;
+  groupId: string | null;
+  reason: string;
+  mutedBy: string;
+  mutedUntil: string | null;
+  createdAt: string;
+}
+

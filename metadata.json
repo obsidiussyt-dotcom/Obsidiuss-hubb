@@ -1,6 +1,6 @@
 {
   "name": "OBSIDIUSS HUB",
-  "description": "Verified Minecraft builds, Android apps, PC tools, open-source projects, and community uploads curated by Obsidiuss.",
+  "description": "Official home for Obsidiuss software, Minecraft mods, Android apps, PC tools, and community uploads. Download releases, scan files, and join chat.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

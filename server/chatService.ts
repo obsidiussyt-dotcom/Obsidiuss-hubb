@@ -19,6 +19,7 @@ export interface ChatServiceDeps {
   getSupabasePublicClient: () => SupabaseClient | null;
   getSupabaseAdminClient: () => SupabaseClient | null;
   getAdminEmailAllowlist: () => Set<string>;
+  isAdminPasscodeRequest?: (req: Request) => Promise<boolean>;
 }
 
 interface VerifiedUser {
@@ -55,6 +56,18 @@ interface ChatSocketState {
   rooms: Set<string>;
   msgTimestamps: number[];
 }
+
+interface ChatMuteRecord {
+  id: string;
+  userId: string;
+  groupId: string | null;
+  reason: string;
+  mutedBy: string;
+  mutedUntil: string | null;
+  createdAt: string;
+}
+
+const MUTES_STATE_ROW_ID = 'chat_mutes';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024;
@@ -397,35 +410,26 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     buffer: Buffer,
     mimeType: string,
     userToken?: string
-  ): Promise<{ url: string; storageBackend: 'supabase' | 'disk'; supabaseError?: string }> {
+  ): Promise<{ url: string; storageBackend: 'supabase' }> {
     const admin = deps.getSupabaseAdminClient();
     const storageClient = admin || (userToken ? createUserScopedClient(userToken) : null);
-    let supabaseError: string | undefined;
 
-    if (storageClient) {
-      const storagePath = `${folder}/${fileName}`;
-      const { error } = await storageClient.storage
-        .from(deps.supabaseBucket)
-        .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
-      if (!error) {
-        const { data } = storageClient.storage.from(deps.supabaseBucket).getPublicUrl(storagePath);
-        if (data?.publicUrl) {
-          return { url: data.publicUrl, storageBackend: 'supabase' };
-        }
-      } else {
-        supabaseError = error.message;
-      }
+    if (!storageClient) {
+      throw new Error('Supabase Storage is not available. Please sign in and retry.');
     }
 
-    const dirPath = path.join(deps.filesRoot, folder);
-    await fsp.mkdir(dirPath, { recursive: true });
-    const fullPath = path.join(dirPath, fileName);
-    await fsp.writeFile(fullPath, buffer);
-    return {
-      url: `/files/${folder}/${fileName}`,
-      storageBackend: 'disk',
-      ...(supabaseError ? { supabaseError } : {}),
-    };
+    const storagePath = `${folder}/${fileName}`;
+    const { error } = await storageClient.storage
+      .from(deps.supabaseBucket)
+      .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
+    if (error) {
+      throw new Error(`Supabase Storage upload failed: ${error.message}`);
+    }
+    const { data } = storageClient.storage.from(deps.supabaseBucket).getPublicUrl(storagePath);
+    if (!data?.publicUrl) {
+      throw new Error('File uploaded to Supabase Storage, but public URL could not be generated.');
+    }
+    return { url: data.publicUrl, storageBackend: 'supabase' };
   }
 
   async function selectChatGroups(client: SupabaseClient, groupId?: string) {
@@ -547,6 +551,177 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     return false;
   }
 
+  function broadcastMuteEvent(
+    type: 'user:muted' | 'user:unmuted',
+    payload: { mute?: ChatMuteRecord; userId: string; groupId: string | null }
+  ) {
+    for (const c of clients) {
+      if (c.socket.readyState !== WebSocket.OPEN || !c.user) continue;
+      if (type === 'user:unmuted') {
+        c.socket.send(
+          JSON.stringify({
+            type,
+            userId: payload.userId,
+            groupId: payload.groupId,
+          })
+        );
+        continue;
+      }
+      const isPrivileged = c.user.isAdmin || c.user.id === payload.userId;
+      const muteToSend =
+        isPrivileged || !payload.mute
+          ? payload.mute
+          : { ...payload.mute, reason: '' };
+      c.socket.send(JSON.stringify({ type, mute: muteToSend }));
+    }
+  }
+
+  // ---- Chat Mute Persistence (100% Supabase Cloud, zero local disk) ----
+  let muteCache: { records: ChatMuteRecord[]; loadedAt: number } | null = null;
+
+  function isMuteActive(m: ChatMuteRecord, nowMs = Date.now()): boolean {
+    if (!m.mutedUntil) return true;
+    const exp = Date.parse(m.mutedUntil);
+    return Number.isFinite(exp) && exp > nowMs;
+  }
+
+  function normalizeMuteRecord(raw: Record<string, unknown>): ChatMuteRecord | null {
+    const userId = String(raw.userId || raw.user_id || '').trim();
+    if (!userId) return null;
+    const groupRaw = raw.groupId ?? raw.group_id;
+    const groupId = typeof groupRaw === 'string' && groupRaw.trim() ? groupRaw.trim() : null;
+    const mutedUntilRaw = raw.mutedUntil ?? raw.muted_until;
+    const mutedUntil =
+      typeof mutedUntilRaw === 'string' && mutedUntilRaw.trim() ? mutedUntilRaw.trim() : null;
+    return {
+      id: String(raw.id || `mute_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`),
+      userId,
+      groupId,
+      reason: String(raw.reason || '').trim().slice(0, 300),
+      mutedBy: String(raw.mutedBy || raw.muted_by || 'admin').trim(),
+      mutedUntil,
+      createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString()),
+    };
+  }
+
+  async function loadActiveMutes(forceRefresh = false): Promise<ChatMuteRecord[]> {
+    const now = Date.now();
+    if (!forceRefresh && muteCache && now - muteCache.loadedAt < 10_000) {
+      return muteCache.records.filter((m) => isMuteActive(m, now));
+    }
+
+    const adminClient = deps.getSupabaseAdminClient();
+    const collected = new Map<string, ChatMuteRecord>();
+
+    if (adminClient) {
+      // Primary: dedicated row in hub_private_state (works without extra SQL migrations)
+      try {
+        const { data: privRow } = await adminClient
+          .from('hub_private_state')
+          .select('reports')
+          .eq('id', MUTES_STATE_ROW_ID)
+          .maybeSingle();
+        if (privRow && Array.isArray(privRow.reports)) {
+          for (const item of privRow.reports) {
+            const norm = normalizeMuteRecord((item || {}) as Record<string, unknown>);
+            if (norm && isMuteActive(norm, now)) {
+              collected.set(`${norm.userId}::${norm.groupId || 'global'}`, norm);
+            }
+          }
+        }
+      } catch {
+        // ignore transient read issue
+      }
+
+      // Optional mirror: public.chat_mutes table when migration has been applied
+      try {
+        const { data: rows, error } = await adminClient
+          .from('chat_mutes')
+          .select('id, user_id, group_id, reason, muted_by, muted_until, created_at');
+        if (!error && Array.isArray(rows)) {
+          for (const row of rows) {
+            const norm = normalizeMuteRecord(row as Record<string, unknown>);
+            if (norm && isMuteActive(norm, now)) {
+              collected.set(`${norm.userId}::${norm.groupId || 'global'}`, norm);
+            }
+          }
+        }
+      } catch {
+        // chat_mutes table optional
+      }
+    } else if (muteCache) {
+      return muteCache.records.filter((m) => isMuteActive(m, now));
+    }
+
+    const active = Array.from(collected.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+    muteCache = { records: active, loadedAt: now };
+    return active;
+  }
+
+  async function persistMutes(nextRecords: ChatMuteRecord[]): Promise<{ ok: boolean; error?: string }> {
+    const clean = nextRecords.filter((m) => isMuteActive(m));
+    muteCache = { records: clean, loadedAt: Date.now() };
+    const adminClient = deps.getSupabaseAdminClient();
+    if (!adminClient) {
+      return { ok: false, error: 'Supabase secret key is not configured on the server.' };
+    }
+    const { error } = await adminClient.from('hub_private_state').upsert(
+      {
+        id: MUTES_STATE_ROW_ID,
+        feedback: [],
+        reports: clean,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }
+
+  async function getActiveMuteForUser(
+    userId: string,
+    roomId: string | null
+  ): Promise<ChatMuteRecord | null> {
+    const active = await loadActiveMutes(false);
+    // Prefer global mute, then room-specific mute
+    const globalMute = active.find((m) => m.userId === userId && !m.groupId);
+    if (globalMute) return globalMute;
+    if (roomId) {
+      return active.find((m) => m.userId === userId && m.groupId === roomId) || null;
+    }
+    return null;
+  }
+
+  function formatMuteMessage(mute: ChatMuteRecord): string {
+    const scope = mute.groupId ? 'in this room' : 'across chat';
+    const untilText = mute.mutedUntil
+      ? ` until ${new Date(mute.mutedUntil).toLocaleString()}`
+      : ' indefinitely';
+    const reasonText = mute.reason ? ` Reason: ${mute.reason}` : '';
+    return `You are muted ${scope}${untilText}.${reasonText}`;
+  }
+
+  async function resolveAdminActor(
+    req: Request
+  ): Promise<{ isAdmin: boolean; userId: string; email: string; token: string }> {
+    const token = extractToken(req);
+    const verified = token ? await verifyUserFromToken(token) : null;
+    if (verified?.isAdmin) {
+      return { isAdmin: true, userId: verified.id, email: verified.email, token };
+    }
+    if (deps.isAdminPasscodeRequest) {
+      const viaPasscode = await deps.isAdminPasscodeRequest(req);
+      if (viaPasscode) {
+        return { isAdmin: true, userId: verified?.id || 'passcode_admin', email: verified?.email || 'admin', token };
+      }
+    }
+    return { isAdmin: false, userId: verified?.id || '', email: verified?.email || '', token };
+  }
+
   wss.on('connection', (socket) => {
     const state: ChatSocketState = {
       socket,
@@ -589,6 +764,9 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         state.user.displayName = prof.displayName;
         state.user.avatarUrl = prof.avatarUrl;
         state.user.bio = prof.bio;
+        const activeMutes = (await loadActiveMutes(false)).filter(
+          (m) => m.userId === state.user!.id
+        );
         sendJson(socket, {
           type: 'auth:ok',
           user: {
@@ -598,6 +776,7 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
             bio: state.user.bio,
             role: state.user.role,
           },
+          activeMutes,
         });
         return;
       }
@@ -731,6 +910,19 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
           return;
         }
 
+        if (!state.user.isAdmin) {
+          const activeMute = await getActiveMuteForUser(state.user.id, roomId);
+          if (activeMute) {
+            sendJson(socket, {
+              type: 'error',
+              code: 'MUTED',
+              message: formatMuteMessage(activeMute),
+              mute: activeMute,
+            });
+            return;
+          }
+        }
+
         const { data: inserted, error: insErr } = await writeClient
           .from('chat_messages')
           .insert({
@@ -823,6 +1015,19 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         const body = String(msg.body || '').trim().slice(0, 2000);
         if (!roomId || !messageId || !body) return;
 
+        if (!state.user.isAdmin) {
+          const activeMute = await getActiveMuteForUser(state.user.id, roomId);
+          if (activeMute) {
+            sendJson(socket, {
+              type: 'error',
+              code: 'MUTED',
+              message: formatMuteMessage(activeMute),
+              mute: activeMute,
+            });
+            return;
+          }
+        }
+
         const writeClient = deps.getSupabaseAdminClient() || createUserScopedClient(state.user.token);
         if (!writeClient) return;
 
@@ -859,6 +1064,19 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         const messageId = String(msg.messageId || '').trim();
         const emoji = String(msg.emoji || '').trim();
         if (!roomId || !messageId || !ALLOWED_EMOJIS.has(emoji)) return;
+
+        if (!state.user.isAdmin) {
+          const activeMute = await getActiveMuteForUser(state.user.id, roomId);
+          if (activeMute) {
+            sendJson(socket, {
+              type: 'error',
+              code: 'MUTED',
+              message: formatMuteMessage(activeMute),
+              mute: activeMute,
+            });
+            return;
+          }
+        }
 
         const writeClient = deps.getSupabaseAdminClient() || createUserScopedClient(state.user.token);
         if (!writeClient) return;
@@ -1154,7 +1372,6 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         ok: true,
         url: saved.url,
         storageBackend: saved.storageBackend,
-        ...(saved.supabaseError ? { supabaseError: saved.supabaseError } : {}),
       });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Avatar upload failed.' });
@@ -1198,7 +1415,6 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         url: saved.url,
         name: originalName,
         storageBackend: saved.storageBackend,
-        ...(saved.supabaseError ? { supabaseError: saved.supabaseError } : {}),
       });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Upload failed.' });
@@ -1874,12 +2090,169 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     }
   });
 
-  // Admin: update member role ('member' | 'admin')
-  app.patch('/api/admin/profiles/:userId/role', async (req: Request, res: Response) => {
-    const token = extractToken(req);
-    const user = await verifyUserFromToken(token);
-    if (!user) return res.status(401).json({ ok: false, message: 'Sign in required.' });
-    if (!user.isAdmin) return res.status(403).json({ ok: false, message: 'Admin access required.' });
+  // Chat mutes: signed-in users see their own active mutes; admins see all active mutes
+  app.get('/api/chat/mutes', async (req: Request, res: Response) => {
+    try {
+      const actor = await resolveAdminActor(req);
+      const token = extractToken(req);
+      const user = token ? await verifyUserFromToken(token) : null;
+      if (!actor.isAdmin && !user) {
+        return res.status(401).json({ ok: false, message: 'Sign in required.' });
+      }
+      const allActive = await loadActiveMutes(true);
+      const visible = actor.isAdmin
+        ? allActive
+        : allActive.filter((m) => m.userId === user!.id);
+      return res.json({ ok: true, mutes: visible });
+    } catch (err: unknown) {
+      return res.status(500).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Unable to load mutes.',
+      });
+    }
+  });
+
+  // Admin: mute a member globally (groupId=null) or in a specific room
+  app.post('/api/admin/mutes', async (req: Request, res: Response) => {
+    try {
+      const actor = await resolveAdminActor(req);
+      if (!actor.isAdmin) {
+        return res.status(403).json({ ok: false, message: 'Admin access required to mute members.' });
+      }
+      const targetUserId = String(req.body?.userId || '').trim();
+      const rawGroupId = req.body?.groupId;
+      const groupId = typeof rawGroupId === 'string' && rawGroupId.trim() ? rawGroupId.trim() : null;
+      const reason = String(req.body?.reason || '').trim().slice(0, 300);
+      const rawMinutes = req.body?.durationMinutes;
+      const durationMinutes =
+        rawMinutes === null || rawMinutes === undefined || rawMinutes === ''
+          ? null
+          : Number(rawMinutes);
+
+      if (!targetUserId) {
+        return res.status(400).json({ ok: false, message: 'Target userId is required.' });
+      }
+      if (actor.userId && targetUserId === actor.userId) {
+        return res.status(400).json({ ok: false, message: 'You cannot mute your own admin account.' });
+      }
+      if (durationMinutes !== null && (!Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 525_600)) {
+        return res.status(400).json({ ok: false, message: 'Duration must be between 1 minute and 1 year (or permanent).' });
+      }
+
+      const mutedUntil =
+        durationMinutes !== null
+          ? new Date(Date.now() + Math.round(durationMinutes) * 60_000).toISOString()
+          : null;
+
+      const record: ChatMuteRecord = {
+        id: `mute_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+        userId: targetUserId,
+        groupId,
+        reason,
+        mutedBy: actor.userId || 'admin',
+        mutedUntil,
+        createdAt: new Date().toISOString(),
+      };
+
+      const existing = await loadActiveMutes(true);
+      const filtered = existing.filter(
+        (m) => !(m.userId === targetUserId && (m.groupId || null) === groupId)
+      );
+      const next = [record, ...filtered];
+      const saved = await persistMutes(next);
+      if (!saved.ok) {
+        return res.status(503).json({ ok: false, message: saved.error || 'Unable to save mute in Supabase.' });
+      }
+
+      // Optional mirror to public.chat_mutes if migration applied
+      const adminClient = deps.getSupabaseAdminClient();
+      if (adminClient) {
+        try {
+          let delQ = adminClient.from('chat_mutes').delete().eq('user_id', targetUserId);
+          delQ = groupId ? delQ.eq('group_id', groupId) : delQ.is('group_id', null);
+          await delQ;
+          await adminClient.from('chat_mutes').insert({
+            user_id: targetUserId,
+            group_id: groupId,
+            reason,
+            muted_by: /^[0-9a-f-]{36}$/i.test(actor.userId) ? actor.userId : null,
+            muted_until: mutedUntil,
+          });
+        } catch {
+          // chat_mutes table optional
+        }
+      }
+
+      broadcastMuteEvent('user:muted', {
+        mute: record,
+        userId: targetUserId,
+        groupId,
+      });
+
+      return res.json({ ok: true, mute: record, mutes: next });
+    } catch (err: unknown) {
+      return res.status(500).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Unable to mute member.',
+      });
+    }
+  });
+
+  // Admin: unmute a member (optionally scoped to ?groupId=...)
+  app.delete('/api/admin/mutes/:userId', async (req: Request, res: Response) => {
+    try {
+      const actor = await resolveAdminActor(req);
+      if (!actor.isAdmin) {
+        return res.status(403).json({ ok: false, message: 'Admin access required to unmute members.' });
+      }
+      const targetUserId = String(req.params.userId || '').trim();
+      const rawGroupId = typeof req.query.groupId === 'string' ? req.query.groupId.trim() : '';
+      if (!targetUserId) {
+        return res.status(400).json({ ok: false, message: 'Target userId is required.' });
+      }
+
+      const existing = await loadActiveMutes(true);
+      const next = existing.filter((m) => {
+        if (m.userId !== targetUserId) return true;
+        if (rawGroupId) return m.groupId !== rawGroupId;
+        return false;
+      });
+      const saved = await persistMutes(next);
+      if (!saved.ok) {
+        return res.status(503).json({ ok: false, message: saved.error || 'Unable to update mutes in Supabase.' });
+      }
+
+      const adminClient = deps.getSupabaseAdminClient();
+      if (adminClient) {
+        try {
+          let delQ = adminClient.from('chat_mutes').delete().eq('user_id', targetUserId);
+          if (rawGroupId) delQ = delQ.eq('group_id', rawGroupId);
+          await delQ;
+        } catch {
+          // chat_mutes table optional
+        }
+      }
+
+      broadcastMuteEvent('user:unmuted', {
+        userId: targetUserId,
+        groupId: rawGroupId || null,
+      });
+
+      return res.json({ ok: true, mutes: next });
+    } catch (err: unknown) {
+      return res.status(500).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Unable to unmute member.',
+      });
+    }
+  });
+
+  // Admin: update member role ('member' | 'admin') — supports both PATCH and POST
+  const handleUpdateMemberRole = async (req: Request, res: Response) => {
+    const actor = await resolveAdminActor(req);
+    if (!actor.isAdmin) {
+      return res.status(403).json({ ok: false, message: 'Admin access required.' });
+    }
 
     const targetUserId = String(req.params.userId || '').trim();
     const nextRole = req.body?.role === 'admin' ? 'admin' : req.body?.role === 'member' ? 'member' : null;
@@ -1887,11 +2260,11 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
       return res.status(400).json({ ok: false, message: 'Valid userId and role (member|admin) required.' });
     }
 
-    if (targetUserId === user.id && nextRole !== 'admin') {
+    if (actor.userId && targetUserId === actor.userId && nextRole !== 'admin') {
       return res.status(400).json({ ok: false, message: 'You cannot demote your own admin account.' });
     }
 
-    const writeClient = deps.getSupabaseAdminClient() || createUserScopedClient(token);
+    const writeClient = deps.getSupabaseAdminClient() || createUserScopedClient(actor.token);
     if (!writeClient) return res.status(503).json({ ok: false, message: 'Database unavailable.' });
 
     try {
@@ -1920,5 +2293,7 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Unable to update role.' });
     }
-  });
+  };
+  app.patch('/api/admin/profiles/:userId/role', handleUpdateMemberRole);
+  app.post('/api/admin/profiles/:userId/role', handleUpdateMemberRole);
 }

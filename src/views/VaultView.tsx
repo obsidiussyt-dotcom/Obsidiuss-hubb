@@ -86,8 +86,8 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
       }
       showToast(
         uploadedCount === 1
-          ? `Saved ${files[0].name} to ${storageMode === 'disk' ? `/storage/files/${uploadFolder}` : 'local vault'}.`
-          : `Saved ${uploadedCount} files to ${uploadFolder}.`,
+          ? `Uploaded ${files[0].name} to Supabase Storage (${uploadFolder}).`
+          : `Uploaded ${uploadedCount} files to Supabase Storage (${uploadFolder}).`,
         'success'
       );
     } catch (err: unknown) {
@@ -173,15 +173,11 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
             </h1>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-semibold">
               <HardDrive className="w-3.5 h-3.5" />
-              <span>
-                {storageMode === 'disk'
-                  ? 'Local Disk (/storage/files)'
-                  : 'Browser Vault (IndexedDB)'}
-              </span>
+              <span>Supabase Cloud Storage</span>
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Store files directly on disk or save backups to any folder on your computer—no login or database required.
+            All uploaded files are stored permanently in your Supabase Storage bucket (<span className="font-mono">obsidiuss-files</span>).
           </p>
         </div>
 
@@ -266,10 +262,10 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-sm font-bold text-zinc-950">
-                    Upload Files to {storageMode === 'disk' ? `/storage/files/${uploadFolder}` : 'Local File Vault'}
+                    Upload Files to Supabase ({uploadFolder})
                   </h2>
                   <p className="text-xs text-slate-600">
-                    Drop builds, APKs, mods, videos, or images here to generate a direct local URL without a database.
+                    Drop builds, APKs, mods, videos, or images here to save them permanently in Supabase Storage with a direct public URL.
                   </p>
                 </div>
               </div>
@@ -319,7 +315,7 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
               <FolderOpen className="w-8 h-8 text-slate-400 mx-auto" />
               <p className="text-sm font-semibold text-zinc-950">No saved files yet</p>
               <p className="text-xs text-slate-500">
-                Upload a build or image above to store it directly on disk without any database.
+                Upload a build or image above to store it permanently in Supabase Storage.
               </p>
             </div>
           ) : (
@@ -336,8 +332,8 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
                         <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-xs font-mono font-semibold">
                           {file.folder}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs font-mono">
-                          {file.source === 'disk' ? 'disk' : 'browser'}
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-mono">
+                          supabase
                         </span>
                         <span className="text-sm font-bold text-zinc-950 truncate">
                           {file.originalName || file.name}
@@ -602,7 +598,7 @@ export const VaultView: React.FC<VaultViewProps> = ({ onSelectResource, onNaviga
                 Restore Catalog from JSON File
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Load a previously saved OBSIDIUSS HUB JSON backup directly into local disk storage (`/storage/hub-data.json`) and browser storage.
+                Load a previously saved OBSIDIUSS HUB JSON backup directly into your Supabase database.
               </p>
             </div>
             {isAdmin ? (

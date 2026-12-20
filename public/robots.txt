@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /dashboard
 
-Sitemap: /sitemap.xml
+Sitemap: https://ais-pre-btt4o3gsdkb7ngnrrf5eqd-115486395813.asia-southeast1.run.app/sitemap.xml

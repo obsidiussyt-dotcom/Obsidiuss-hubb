@@ -6,7 +6,8 @@ import {
   ensureSupabaseClient,
   subscribeSupabaseConfig,
 } from '../utils/supabaseClient';
-import { saveMyProfile } from '../utils/chatApi';
+import { fetchProfileById, saveMyProfile } from '../utils/chatApi';
+import type { UserProfile } from '../types';
 import { useLocalPrefs } from './LocalPrefsContext';
 
 interface AuthContextType {
@@ -78,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup' | 'magic'>('signin');
   const [profileRevision, setProfileRevision] = useState(0);
+  const [profileRow, setProfileRow] = useState<UserProfile | null>(null);
 
   const syncUserToLocalPrefs = useCallback(
     (nextUser: User | null) => {
@@ -87,6 +89,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [setDisplayName]
   );
+
+  // Keep avatar, bio, and display name synced with the authoritative public.profiles row
+  useEffect(() => {
+    if (!user?.id) {
+      setProfileRow(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchProfileById(user.id, session?.access_token || null)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.profile) {
+          setProfileRow(res.profile);
+          if (res.profile.displayName) {
+            setDisplayName(res.profile.displayName);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep auth metadata fallback if profile fetch fails transiently
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, session?.access_token, profileRevision, setDisplayName]);
 
   useEffect(() => {
     let mounted = true;
@@ -241,6 +268,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           avatarUrl: cleanAvatar,
         });
         schemaMissing = res.schemaMissing;
+        if (res.profile) {
+          setProfileRow(res.profile);
+        }
       }
 
       if (data.user) {
@@ -253,15 +283,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [session?.access_token, setDisplayName]
   );
 
+  const effectiveDisplayName = profileRow?.displayName || extractDisplayName(user);
+  const effectiveAvatarUrl = profileRow?.avatarUrl || extractAvatarUrl(user);
+  const effectiveBio = profileRow?.bio !== undefined && profileRow.bio !== '' ? profileRow.bio : extractBio(user);
+
   const updateProfileName = useCallback(
     async (name: string) => {
       await updateProfile({
         displayName: name,
-        bio: extractBio(user),
-        avatarUrl: extractAvatarUrl(user),
+        bio: effectiveBio,
+        avatarUrl: effectiveAvatarUrl,
       });
     },
-    [updateProfile, user]
+    [updateProfile, effectiveBio, effectiveAvatarUrl]
   );
 
   const signOut = useCallback(async () => {
@@ -270,6 +304,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setSession(null);
     setUser(null);
+    setProfileRow(null);
     setDisplayName('Guest');
   }, [setDisplayName]);
 
@@ -281,10 +316,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isConfigured: configured,
         isAuthenticated: Boolean(user),
-        displayName: extractDisplayName(user),
+        displayName: effectiveDisplayName,
         email: user?.email || '',
-        avatarUrl: extractAvatarUrl(user),
-        bio: extractBio(user),
+        avatarUrl: effectiveAvatarUrl,
+        bio: effectiveBio,
         profileRevision,
         authModalOpen,
         openAuthModal,

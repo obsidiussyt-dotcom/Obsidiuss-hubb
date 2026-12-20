@@ -106,12 +106,7 @@ export const SubmitResourceModal: React.FC<SubmitResourceModalProps> = ({
       if (saved.md5 && !md5.trim()) setMd5(saved.md5);
       const mb = file.size / (1024 * 1024);
       setFileSize(mb >= 1 ? `${mb.toFixed(2)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`);
-      showToast(
-        saved.source === 'disk'
-          ? `Saved ${file.name} to /storage/files/resources/ without a database.`
-          : `Saved ${file.name} to browser File Vault.`,
-        'success'
-      );
+      showToast(`Uploaded ${file.name} to Supabase Storage.`, 'success');
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Unable to upload file.', 'error');
     } finally {

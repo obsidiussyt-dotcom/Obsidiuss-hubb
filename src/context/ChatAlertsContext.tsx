@@ -77,7 +77,12 @@ export const ChatAlertsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const connect = () => {
       if (closedByCleanup) return;
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(`${proto}//${window.location.host}/ws/chat`);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(`${proto}//${window.location.host}/ws/chat`);
+      } catch {
+        return;
+      }
       wsRef.current = socket;
 
       socket.onopen = () => {

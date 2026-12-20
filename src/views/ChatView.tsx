@@ -23,6 +23,7 @@ import {
   Settings,
   Pencil,
   Smile,
+  VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -43,11 +44,13 @@ import {
   deleteChatGroup,
   openDirectMessage,
   uploadChatAttachment,
+  fetchChatMutes,
 } from '../utils/chatApi';
 import type {
   ChatGroup,
   ChatGroupMember,
   ChatMessage,
+  ChatMuteRecord,
   ChatPresenceUser,
   ChatReactionSummary,
   UserProfile,
@@ -72,7 +75,7 @@ const REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '🎉', '👀', '🚀
 
 function isSafeDisplayUrl(raw: string): boolean {
   if (!raw) return false;
-  if (raw.startsWith('/files/')) return true;
+  if (raw.startsWith('/files/') || raw.startsWith('/assets/')) return true;
   try {
     const parsed = new URL(raw);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -103,6 +106,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [members, setMembers] = useState<ChatGroupMember[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<ChatPresenceUser[]>([]);
   const [typingNames, setTypingNames] = useState<Record<string, string>>({});
+  const [activeMutes, setActiveMutes] = useState<ChatMuteRecord[]>([]);
 
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -173,6 +177,46 @@ export const ChatView: React.FC<ChatViewProps> = ({
       (isAdmin || activeRoom.createdBy === user.id)
   );
 
+  const myActiveMute = useMemo(() => {
+    if (!user || isAdmin) return null;
+    const now = Date.now();
+    const valid = activeMutes.filter(
+      (m) => m.userId === user.id && (!m.mutedUntil || Date.parse(m.mutedUntil) > now)
+    );
+    const globalMute = valid.find((m) => !m.groupId);
+    if (globalMute) return globalMute;
+    if (selectedRoomId) {
+      return valid.find((m) => m.groupId === selectedRoomId) || null;
+    }
+    return null;
+  }, [activeMutes, user, isAdmin, selectedRoomId]);
+
+  const mutedUserIdsInRoom = useMemo(() => {
+    const now = Date.now();
+    const set = new Set<string>();
+    for (const m of activeMutes) {
+      if (m.mutedUntil && Date.parse(m.mutedUntil) <= now) continue;
+      if (!m.groupId || m.groupId === selectedRoomId) {
+        set.add(m.userId);
+      }
+    }
+    return set;
+  }, [activeMutes, selectedRoomId]);
+
+  useEffect(() => {
+    if (!user || !token) {
+      setActiveMutes([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchChatMutes(token).then((list) => {
+      if (!cancelled) setActiveMutes(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, token]);
+
   useEffect(() => {
     activeRoomRef.current = selectedRoomId;
     setActiveViewingRoom(activeSection === 'chat' ? selectedRoomId : null);
@@ -192,12 +236,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
         fetchProfiles(token),
       ]);
       if (!mountedRef.current) return;
-      setRooms(roomRes.rooms);
-      setProfiles(profRes.profiles);
-      setSchemaMissing(roomRes.schemaMissing || profRes.schemaMissing);
+      const safeRooms = Array.isArray(roomRes?.rooms) ? roomRes.rooms : [];
+      const safeProfiles = Array.isArray(profRes?.profiles) ? profRes.profiles : [];
+      setRooms(safeRooms);
+      setProfiles(safeProfiles);
+      setSchemaMissing(Boolean(roomRes?.schemaMissing || profRes?.schemaMissing));
       setSelectedRoomId((prev) => {
-        if (prev && roomRes.rooms.some((r) => r.id === prev)) return prev;
-        return roomRes.rooms[0]?.id || null;
+        if (prev && safeRooms.some((r) => r.id === prev)) return prev;
+        return safeRooms[0]?.id || null;
       });
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -225,8 +271,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
           fetchGroupMembers(roomId, token),
         ]);
         if (!mountedRef.current || activeRoomRef.current !== roomId) return;
-        setMessages(msgRes.messages);
-        setMembers(memRes);
+        setMessages(Array.isArray(msgRes?.messages) ? msgRes.messages : []);
+        setMembers(Array.isArray(memRes) ? memRes : []);
       } catch {
         if (mountedRef.current && activeRoomRef.current === roomId) {
           setMessages([]);
@@ -277,7 +323,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
     const connect = () => {
       if (closedByCleanup) return;
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(`${proto}//${window.location.host}/ws/chat`);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(`${proto}//${window.location.host}/ws/chat`);
+      } catch {
+        setWsConnected(false);
+        return;
+      }
       wsRef.current = socket;
 
       socket.onopen = () => {
@@ -300,8 +352,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
         }
         const type = String(data.type || '');
 
-        if (type === 'auth:ok' && activeRoomRef.current) {
-          socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomRef.current }));
+        if (type === 'auth:ok') {
+          if (Array.isArray(data.activeMutes)) {
+            setActiveMutes(data.activeMutes as ChatMuteRecord[]);
+          }
+          if (activeRoomRef.current) {
+            socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomRef.current }));
+          }
           return;
         }
 
@@ -433,7 +490,51 @@ export const ChatView: React.FC<ChatViewProps> = ({
           return;
         }
 
+        if (type === 'user:muted' && data.mute) {
+          const incoming = data.mute as ChatMuteRecord;
+          setActiveMutes((prev) => [
+            incoming,
+            ...prev.filter(
+              (m) => !(m.userId === incoming.userId && (m.groupId || null) === (incoming.groupId || null))
+            ),
+          ]);
+          if (userIdRef.current && incoming.userId === userIdRef.current) {
+            showToast(
+              incoming.reason
+                ? `You were muted: ${incoming.reason}`
+                : 'You were muted by an administrator.',
+              'error'
+            );
+          }
+          return;
+        }
+
+        if (type === 'user:unmuted' && data.userId) {
+          const targetId = String(data.userId);
+          const groupFilter = data.groupId ? String(data.groupId) : '';
+          setActiveMutes((prev) =>
+            prev.filter((m) => {
+              if (m.userId !== targetId) return true;
+              if (groupFilter) return m.groupId !== groupFilter;
+              return false;
+            })
+          );
+          if (userIdRef.current && targetId === userIdRef.current) {
+            showToast('Your chat mute has been lifted.', 'success');
+          }
+          return;
+        }
+
         if (type === 'error' && data.message) {
+          if (data.code === 'MUTED' && data.mute) {
+            const incoming = data.mute as ChatMuteRecord;
+            setActiveMutes((prev) => [
+              incoming,
+              ...prev.filter(
+                (m) => !(m.userId === incoming.userId && (m.groupId || null) === (incoming.groupId || null))
+              ),
+            ]);
+          }
           showToast(String(data.message), 'error');
         }
       };
@@ -695,8 +796,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
   };
 
-  const publicAndPrivateGroups = rooms.filter((r) => r.kind === 'group');
-  const dmRooms = rooms.filter((r) => r.kind === 'dm');
+  const safeRooms = Array.isArray(rooms) ? rooms : [];
+  const publicAndPrivateGroups = safeRooms.filter((r) => r.kind === 'group');
+  const dmRooms = safeRooms.filter((r) => r.kind === 'dm');
   const typingList = Object.values(typingNames);
 
   return (
@@ -1496,6 +1598,23 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                   {/* Composer */}
                   {user ? (
+                    myActiveMute ? (
+                      <div className="border-t border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-2.5 shrink-0">
+                        <VolumeX className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="text-xs text-amber-900">
+                          <p className="font-semibold">
+                            You are muted {myActiveMute.groupId ? 'in this room' : 'across chat'}
+                            {myActiveMute.mutedUntil
+                              ? ` until ${new Date(myActiveMute.mutedUntil).toLocaleString()}`
+                              : ' indefinitely'}
+                            .
+                          </p>
+                          {myActiveMute.reason && (
+                            <p className="text-amber-800 mt-0.5">Reason: {myActiveMute.reason}</p>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
                     <form
                       onSubmit={handleSendMessage}
                       className="border-t border-slate-200 p-2.5 sm:p-3 bg-white space-y-2 shrink-0"
@@ -1572,6 +1691,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </button>
                       </div>
                     </form>
+                    )
                   ) : (
                     <div className="border-t border-slate-200 p-3.5 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
                       <p className="text-xs text-slate-600">
@@ -1664,11 +1784,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                             online={onlineUserIds.has(m.userId) ? true : undefined}
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-zinc-950 truncate">
-                              {m.profile.displayName}
+                            <p className="text-xs font-semibold text-zinc-950 truncate flex items-center gap-1">
+                              <span className="truncate">{m.profile.displayName}</span>
+                              {mutedUserIdsInRoom.has(m.userId) && (
+                                <VolumeX className="w-3 h-3 text-amber-700 shrink-0" aria-label="Muted" />
+                              )}
                             </p>
                             <p className="text-[10px] font-mono text-slate-400 uppercase">
-                              {m.role}
+                              {mutedUserIdsInRoom.has(m.userId) ? `${m.role} · muted` : m.role}
                             </p>
                           </div>
                         </button>

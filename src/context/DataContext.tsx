@@ -30,8 +30,9 @@ import {
   deleteBrowserStoredFile,
   type UploadFileOptions,
 } from '../utils/localFileStore';
-import { supabase } from '../utils/supabaseClient';
+import { supabase, ensureSupabaseClient } from '../utils/supabaseClient';
 
+const OWNER_ADMIN_EMAIL = 'obsidiussyt@gmail.com';
 const LOCAL_HUB_CACHE_KEY = 'obsidiuss_hub_data_v1';
 
 const EMPTY_HUB_DATA: HubBackupData = {
@@ -124,12 +125,16 @@ interface DataContextType {
   adminEnvManaged: boolean;
   adminLoading: boolean;
   adminLockedUntil: number;
+  adminSyncError: string | null;
+  clearAdminSyncError: () => void;
+  getAdminHeaders: () => Record<string, string>;
   supabaseStatus: SupabaseSyncStatus | null;
 
   setupAdminPasscode: (passcode: string) => Promise<void>;
   loginAdmin: (passcode: string) => Promise<void>;
   logoutAdmin: () => Promise<void>;
   changeAdminPasscode: (currentPasscode: string, newPasscode: string) => Promise<void>;
+  refreshAdminStatus: (tokenOverride?: string) => Promise<void>;
   refreshSupabaseStatus: () => Promise<void>;
   pushHubToSupabase: () => Promise<void>;
   refreshStoredFiles: () => Promise<void>;
@@ -243,7 +248,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     markProjectStarred,
   } = useLocalPrefs();
 
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const [hub, setHub] = useState<HubBackupData>(() => readLocalCache());
   const [loading, setLoading] = useState<boolean>(true);
   const [storedFiles, setStoredFiles] = useState<StoredFileItem[]>([]);
@@ -256,6 +261,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [adminEnvManaged, setAdminEnvManaged] = useState<boolean>(false);
   const [adminLoading, setAdminLoading] = useState<boolean>(true);
   const [adminLockedUntil, setAdminLockedUntil] = useState<number>(0);
+  const [adminSyncError, setAdminSyncError] = useState<string | null>(null);
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseSyncStatus | null>(null);
 
   const hubRef = useRef<HubBackupData>(hub);
@@ -286,61 +292,153 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     writeLocalCache(next);
   }, []);
 
+  const getAdminHeaders = useCallback((): Record<string, string> => authHeaders(), [authHeaders]);
+  const clearAdminSyncError = useCallback(() => setAdminSyncError(null), []);
+
   const refreshHubState = useCallback(
     async (tokenOverride?: string) => {
-      const res = await fetch('/api/hub/state', {
-        credentials: 'same-origin',
-        headers: authHeaders(tokenOverride),
-      });
-      if (res.ok) {
+      try {
+        const res = await fetch('/api/hub/state', {
+          credentials: 'same-origin',
+          headers: authHeaders(tokenOverride),
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || !ct.includes('application/json')) return;
         const json = await res.json();
         if (json?.ok && json.data) {
-          commitHub(json.data as HubBackupData);
+          const incoming = json.data as HubBackupData;
+          // Preserve loaded admin feedback/reports if a transient unauthed response arrives
+          const prev = hubRef.current;
+          const keepPrivate =
+            adminAuthSource !== null &&
+            incoming.feedback.length === 0 &&
+            incoming.reports.length === 0 &&
+            (prev.feedback.length > 0 || prev.reports.length > 0);
+          commitHub(
+            keepPrivate
+              ? { ...incoming, feedback: prev.feedback, reports: prev.reports }
+              : incoming
+          );
           setStorageMode('disk');
         }
+      } catch {
+        // Keep current state intact on transient network glitches
       }
     },
-    [authHeaders, commitHub]
+    [authHeaders, commitHub, adminAuthSource]
   );
 
   const refreshAdminStatus = useCallback(
     async (tokenOverride?: string) => {
+      const supaJwt =
+        tokenOverride && tokenOverride.split('.').length === 3
+          ? tokenOverride
+          : supabaseTokenRef.current;
+
+      const tryDirectSupabaseOwnerCheck = async (): Promise<boolean> => {
+        const client = await ensureSupabaseClient();
+        if (!client) return false;
+        let activeJwt = supaJwt;
+        if (!activeJwt) {
+          try {
+            const { data: sd } = await client.auth.getSession();
+            activeJwt = sd.session?.access_token || '';
+          } catch {
+            // ignore
+          }
+        }
+        if (!activeJwt) return false;
+        try {
+          const { data: uData, error: uErr } = await client.auth.getUser(activeJwt);
+          if (uErr || !uData?.user) return false;
+          const email = (uData.user.email || '').trim().toLowerCase();
+          const confirmed = Boolean(
+            uData.user.email_confirmed_at ||
+              (uData.user as { confirmed_at?: string }).confirmed_at
+          );
+          if (!confirmed || email !== OWNER_ADMIN_EMAIL) return false;
+          setAdminConfigured(true);
+          setIsAdmin(true);
+          setAdminAuthSource('supabase');
+          setAdminEmail(email);
+          setAdminLockedUntil(0);
+          setAdminSyncError(null);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
       try {
+        const headers = authHeaders(tokenOverride);
+        if (supaJwt) {
+          headers['x-supabase-token'] = supaJwt;
+        }
         const res = await fetch('/api/admin/status', {
           credentials: 'same-origin',
-          headers: authHeaders(tokenOverride),
+          headers,
         });
-        if (res.ok) {
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
           const json = await res.json();
+          const serverAuthed = Boolean(json?.authenticated);
           setAdminConfigured(Boolean(json?.configured));
           setAdminEnvManaged(Boolean(json?.envManaged));
-          setIsAdmin(Boolean(json?.authenticated));
-          setAdminAuthSource(
-            json?.authSource === 'supabase' || json?.authSource === 'passcode'
-              ? json.authSource
-              : null
-          );
-          setAdminEmail(typeof json?.adminEmail === 'string' ? json.adminEmail : '');
           setAdminLockedUntil(typeof json?.lockedUntil === 'number' ? json.lockedUntil : 0);
-          if (!json?.authenticated && (tokenOverride || adminTokenRef.current)) {
+
+          if (serverAuthed) {
+            setIsAdmin(true);
+            setAdminAuthSource(
+              json?.authSource === 'supabase' || json?.authSource === 'passcode'
+                ? json.authSource
+                : 'passcode'
+            );
+            setAdminEmail(typeof json?.adminEmail === 'string' ? json.adminEmail : '');
+            setAdminSyncError(null);
+            return;
+          }
+
+          if (adminTokenRef.current && json?.authSource !== 'passcode') {
             persistAdminToken('');
+          }
+
+          const unlockedDirect = await tryDirectSupabaseOwnerCheck();
+          if (!unlockedDirect) {
+            setIsAdmin(false);
+            setAdminAuthSource(null);
+            setAdminEmail('');
+          }
+        } else {
+          const unlocked = await tryDirectSupabaseOwnerCheck();
+          if (!unlocked && !adminTokenRef.current) {
+            setIsAdmin(false);
+            setAdminAuthSource(null);
+            setAdminEmail('');
           }
         }
       } catch {
-        setIsAdmin(false);
-        setAdminAuthSource(null);
-        setAdminEmail('');
+        const unlocked = await tryDirectSupabaseOwnerCheck();
+        if (!unlocked && !adminTokenRef.current) {
+          setIsAdmin(false);
+          setAdminAuthSource(null);
+          setAdminEmail('');
+        }
       } finally {
-        setAdminLoading(false);
+        if (!authLoading) {
+          setAdminLoading(false);
+        }
       }
     },
-    [authHeaders, persistAdminToken]
+    [authHeaders, authLoading, persistAdminToken]
   );
 
   useEffect(() => {
     supabaseTokenRef.current = session?.access_token || '';
-    void refreshAdminStatus().then(() => refreshHubState());
-  }, [session?.access_token, refreshAdminStatus, refreshHubState]);
+    if (authLoading) return;
+    void refreshAdminStatus(session?.access_token || undefined).then(() => {
+      void refreshHubState();
+    });
+  }, [authLoading, session?.access_token, refreshAdminStatus, refreshHubState]);
 
   const setupAdminPasscode = useCallback(
     async (passcode: string) => {
@@ -378,6 +476,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
         body: JSON.stringify({ passcode }),
       });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        throw new Error(
+          `Admin passcode login unavailable on this host (${res.status}). Sign in with your owner Supabase account (${OWNER_ADMIN_EMAIL}) instead.`
+        );
+      }
       const json = await res.json().catch(() => ({}));
       if (typeof json?.lockedUntil === 'number') {
         setAdminLockedUntil(json.lockedUntil);
@@ -503,24 +607,36 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
     const init = async () => {
       try {
-        await Promise.all([refreshAdminStatus(), refreshSupabaseStatus()]);
+        await refreshSupabaseStatus();
         const res = await fetch('/api/hub/state', {
           credentials: 'same-origin',
           headers: authHeaders(),
         });
-        if (res.ok) {
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
           const json = await res.json();
           if (active && json?.ok && json.data) {
-            commitHub(json.data as HubBackupData);
+            const incoming = json.data as HubBackupData;
+            const prev = hubRef.current;
+            const keepPrivate =
+              incoming.feedback.length === 0 &&
+              incoming.reports.length === 0 &&
+              (prev.feedback.length > 0 || prev.reports.length > 0);
+            commitHub(
+              keepPrivate
+                ? { ...incoming, feedback: prev.feedback, reports: prev.reports }
+                : incoming
+            );
             setStorageMode('disk');
           }
           try {
             const visitRes = await fetch('/api/hub/visit', { method: 'POST' });
-            if (visitRes.ok) {
+            const vct = (visitRes.headers.get('content-type') || '').toLowerCase();
+            if (visitRes.ok && vct.includes('application/json')) {
               const visitJson = await visitRes.json();
               if (active && typeof visitJson?.totalVisits === 'number') {
                 commitHub({
-                  ...(json?.data || hubRef.current),
+                  ...hubRef.current,
                   siteVisits: visitJson.totalVisits,
                 });
               }
@@ -544,7 +660,33 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       active = false;
     };
-  }, [authHeaders, commitHub, refreshAdminStatus, refreshStoredFiles]);
+  }, [authHeaders, commitHub, refreshStoredFiles, refreshSupabaseStatus]);
+
+  const ADMIN_ONLY_ACTIONS = useRef(
+    new Set([
+      'addResource',
+      'updateResource',
+      'deleteResource',
+      'addProject',
+      'updateProject',
+      'deleteProject',
+      'addAnnouncement',
+      'updateAnnouncement',
+      'deleteAnnouncement',
+      'addCategory',
+      'deleteCategory',
+      'updateDiscussion',
+      'deleteDiscussion',
+      'deleteComment',
+      'deleteReel',
+      'deleteReelComment',
+      'updateFeedbackStatus',
+      'deleteFeedback',
+      'updateReportStatus',
+      'deleteReport',
+      'deleteResourceRating',
+    ])
+  ).current;
 
   const mutateServer = useCallback(
     async (
@@ -552,18 +694,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       payload: Record<string, unknown>,
       localFallback: (prev: HubBackupData) => { next: HubBackupData; id?: string; extra?: any }
     ): Promise<{ id?: string; extra?: any }> => {
-      let res: Response | null = null;
-      let supaJwt = '';
-      if (supabase) {
-        try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          supaJwt = sessionData.session?.access_token || '';
-        } catch {
-          // ignore
+      const isPrivilegedAction = ADMIN_ONLY_ACTIONS.has(action);
+      const sendAttempt = async (jwtOverride?: string): Promise<Response> => {
+        let supaJwt = jwtOverride || supabaseTokenRef.current;
+        if (!supaJwt && supabase) {
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            supaJwt = sessionData.session?.access_token || '';
+            if (supaJwt) supabaseTokenRef.current = supaJwt;
+          } catch {
+            // ignore
+          }
         }
-      }
-      try {
-        res = await fetch('/api/hub/mutate', {
+        return fetch('/api/hub/mutate', {
           method: 'POST',
           credentials: 'same-origin',
           headers: {
@@ -573,35 +716,75 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           body: JSON.stringify({ action, payload }),
         });
+      };
+
+      let res: Response;
+      try {
+        res = await sendAttempt();
       } catch {
-        // Network unreachable: fallback to localStorage persistence
+        if (isPrivilegedAction) {
+          const msg = 'Network error while saving admin change. Your change was not synced to Supabase.';
+          setAdminSyncError(msg);
+          throw new Error(msg);
+        }
         const applied = localFallback(hubRef.current);
         commitHub(applied.next);
         setStorageMode('browser');
         return { id: applied.id, extra: applied.extra };
       }
 
-      if (res.status === 401) {
-        const errJson = await res.json().catch(() => ({}));
-        setIsAdmin(false);
-        persistAdminToken('');
-        throw new Error(errJson?.message || 'Admin passcode required for this action.');
+      // On 401/403, try refreshing the Supabase session token once before failing
+      if ((res.status === 401 || res.status === 403) && supabase) {
+        try {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          const newToken = refreshed?.session?.access_token || '';
+          if (newToken) {
+            supabaseTokenRef.current = newToken;
+            res = await sendAttempt(newToken);
+          }
+        } catch {
+          // fall through to handling error below
+        }
       }
 
-      if (res.ok) {
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+
+      if (res.status === 401 || res.status === 403) {
+        const errJson = ct.includes('application/json') ? await res.json().catch(() => ({})) : {};
+        const message =
+          errJson?.message ||
+          'Admin session expired or missing permission. Refresh access or sign in again.';
+        setAdminSyncError(message);
+        if (adminAuthSource === 'passcode' && !supabaseTokenRef.current) {
+          setIsAdmin(false);
+          persistAdminToken('');
+        }
+        throw new Error(message);
+      }
+
+      if (res.ok && ct.includes('application/json')) {
         const json = await res.json();
         if (json?.ok && json.data) {
+          setAdminSyncError(null);
           commitHub(json.data as HubBackupData);
           setStorageMode('disk');
           return { id: json.id, extra: json };
         }
       }
 
+      if (isPrivilegedAction) {
+        const message = ct.includes('text/html')
+          ? `Server returned an unexpected HTML page (${res.status}). Reload the app or refresh admin access to save to Supabase.`
+          : `Unable to save change (${res.status}). Please retry.`;
+        setAdminSyncError(message);
+        throw new Error(message);
+      }
+
       const applied = localFallback(hubRef.current);
       commitHub(applied.next);
       return { id: applied.id, extra: applied.extra };
     },
-    [authHeaders, commitHub, persistAdminToken]
+    [ADMIN_ONLY_ACTIONS, adminAuthSource, authHeaders, commitHub, persistAdminToken]
   );
 
   const uploadFileDetailed = useCallback(
@@ -1549,11 +1732,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         adminEnvManaged,
         adminLoading,
         adminLockedUntil,
+        adminSyncError,
+        clearAdminSyncError,
+        getAdminHeaders,
         supabaseStatus,
         setupAdminPasscode,
         loginAdmin,
         logoutAdmin,
         changeAdminPasscode,
+        refreshAdminStatus,
         refreshSupabaseStatus,
         pushHubToSupabase,
         refreshStoredFiles,

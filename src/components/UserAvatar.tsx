@@ -32,7 +32,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const safeSrc = (() => {
     const val = (src || '').trim();
     if (!val) return '';
-    if (val.startsWith('/files/')) return val;
+    if (val.startsWith('/files/') || val.startsWith('/assets/')) return val;
     try {
       const parsed = new URL(val);
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {

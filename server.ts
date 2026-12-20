@@ -1150,6 +1150,25 @@ async function startServer() {
       res.setHeader('Content-Length', String(stat.size));
       fs.createReadStream(target.fullPath).pipe(res);
     } catch {
+      const target = getSafeFilePath(req.params.folder || '', req.params.filename || '');
+      const client = target ? getSupabaseAdminClient() || getSupabasePublicClient() : null;
+      if (target && client) {
+        try {
+          const storagePath = `${target.folder}/${target.fileName}`;
+          const { data: pubData } = client.storage
+            .from(SUPABASE_BUCKET)
+            .getPublicUrl(storagePath);
+          const publicUrl = pubData?.publicUrl || '';
+          if (publicUrl) {
+            const headRes = await fetch(publicUrl, { method: 'HEAD' });
+            if (headRes.ok) {
+              return res.redirect(302, publicUrl);
+            }
+          }
+        } catch {
+          // fall through to 404
+        }
+      }
       res.status(404).send('File not found');
     }
   });

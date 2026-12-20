@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import type { Server as HttpServer } from 'node:http';
 import path from 'node:path';
@@ -235,7 +236,7 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
       (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
       (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
       (u.email ? u.email.split('@')[0] : 'Member');
-    let avatarUrl = sanitizeSafeUrl(meta.avatar_url);
+    let avatarUrl = await resolveStoredAssetUrl(sanitizeSafeUrl(meta.avatar_url));
     let bio = typeof meta.bio === 'string' ? meta.bio.slice(0, 300) : '';
 
     const client = getReadClient(token);
@@ -248,7 +249,7 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
           .maybeSingle();
         if (prof) {
           displayName = String(prof.display_name || displayName);
-          avatarUrl = sanitizeSafeUrl(prof.avatar_url || avatarUrl);
+          avatarUrl = await resolveStoredAssetUrl(sanitizeSafeUrl(prof.avatar_url || avatarUrl));
           bio = String(prof.bio ?? bio);
         }
       } catch {
@@ -311,6 +312,58 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     }
   }
 
+  const assetUrlCache = new Map<string, { resolved: string; expiresAt: number }>();
+
+  async function resolveStoredAssetUrl(rawUrl: string): Promise<string> {
+    if (!rawUrl || !rawUrl.startsWith('/files/')) return rawUrl;
+    const match = /^\/files\/([^/]+)\/([^/?#]+)$/.exec(rawUrl);
+    if (!match) return '';
+    let folder = '';
+    let fileName = '';
+    try {
+      folder = decodeURIComponent(match[1]);
+      fileName = decodeURIComponent(match[2]);
+    } catch {
+      return '';
+    }
+    if (!['images', 'resources', 'reels', 'vault'].includes(folder)) return '';
+    const safeName = path.basename(fileName);
+    if (!safeName || safeName !== fileName || safeName.includes('..')) return '';
+
+    const rootResolved = path.resolve(deps.filesRoot);
+    const fullPath = path.resolve(deps.filesRoot, folder, safeName);
+    if (!fullPath.startsWith(rootResolved + path.sep)) return '';
+    if (fs.existsSync(fullPath)) return rawUrl;
+
+    const cacheKey = `${folder}/${safeName}`;
+    const cached = assetUrlCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.resolved;
+    }
+
+    let resolved = '';
+    const storageClient = deps.getSupabaseAdminClient() || deps.getSupabasePublicClient();
+    if (storageClient) {
+      try {
+        const { data } = storageClient.storage
+          .from(deps.supabaseBucket)
+          .getPublicUrl(cacheKey);
+        const publicUrl = data?.publicUrl || '';
+        if (publicUrl) {
+          const headRes = await fetch(publicUrl, { method: 'HEAD' });
+          if (headRes.ok) {
+            resolved = publicUrl;
+          }
+        }
+      } catch {
+        resolved = '';
+      }
+    }
+
+    assetUrlCache.set(cacheKey, { resolved, expiresAt: Date.now() + 60_000 });
+    return resolved;
+  }
+
   async function fetchProfilesMap(
     client: SupabaseClient,
     userIds: string[]
@@ -324,10 +377,13 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         .select('id, display_name, avatar_url, bio, role, created_at, updated_at')
         .in('id', unique);
       if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          const p = mapProfileRow(row as Record<string, unknown>);
-          map.set(p.id, p);
-        }
+        await Promise.all(
+          data.map(async (row) => {
+            const p = mapProfileRow(row as Record<string, unknown>);
+            p.avatarUrl = await resolveStoredAssetUrl(p.avatarUrl);
+            map.set(p.id, p);
+          })
+        );
       }
     } catch {
       // ignore if table not ready
@@ -339,24 +395,37 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     folder: 'images' | 'vault',
     fileName: string,
     buffer: Buffer,
-    mimeType: string
-  ): Promise<string> {
+    mimeType: string,
+    userToken?: string
+  ): Promise<{ url: string; storageBackend: 'supabase' | 'disk'; supabaseError?: string }> {
     const admin = deps.getSupabaseAdminClient();
-    if (admin) {
+    const storageClient = admin || (userToken ? createUserScopedClient(userToken) : null);
+    let supabaseError: string | undefined;
+
+    if (storageClient) {
       const storagePath = `${folder}/${fileName}`;
-      const { error } = await admin.storage
+      const { error } = await storageClient.storage
         .from(deps.supabaseBucket)
-        .upload(storagePath, buffer, { contentType: mimeType, upsert: false });
+        .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
       if (!error) {
-        const { data } = admin.storage.from(deps.supabaseBucket).getPublicUrl(storagePath);
-        if (data?.publicUrl) return data.publicUrl;
+        const { data } = storageClient.storage.from(deps.supabaseBucket).getPublicUrl(storagePath);
+        if (data?.publicUrl) {
+          return { url: data.publicUrl, storageBackend: 'supabase' };
+        }
+      } else {
+        supabaseError = error.message;
       }
     }
+
     const dirPath = path.join(deps.filesRoot, folder);
     await fsp.mkdir(dirPath, { recursive: true });
     const fullPath = path.join(dirPath, fileName);
     await fsp.writeFile(fullPath, buffer);
-    return `/files/${folder}/${fileName}`;
+    return {
+      url: `/files/${folder}/${fileName}`,
+      storageBackend: 'disk',
+      ...(supabaseError ? { supabaseError } : {}),
+    };
   }
 
   async function selectChatGroups(client: SupabaseClient, groupId?: string) {
@@ -940,7 +1009,13 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         }
         return res.status(500).json({ ok: false, message: error.message });
       }
-      const profiles = (data || []).map((row) => mapProfileRow(row as Record<string, unknown>));
+      const profiles = await Promise.all(
+        (data || []).map(async (row) => {
+          const mapped = mapProfileRow(row as Record<string, unknown>);
+          mapped.avatarUrl = await resolveStoredAssetUrl(mapped.avatarUrl);
+          return mapped;
+        })
+      );
       return res.json({ ok: true, profiles, schemaMissing: false });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Error loading profiles.' });
@@ -963,7 +1038,12 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         }
         return res.status(500).json({ ok: false, message: error.message });
       }
-      return res.json({ ok: true, profile: data ? mapProfileRow(data as Record<string, unknown>) : null });
+      let profile: ProfileRecord | null = null;
+      if (data) {
+        profile = mapProfileRow(data as Record<string, unknown>);
+        profile.avatarUrl = await resolveStoredAssetUrl(profile.avatarUrl);
+      }
+      return res.json({ ok: true, profile });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Error loading profile.' });
     }
@@ -1066,8 +1146,13 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
       }
 
       const fileName = `avatar_${user.id.slice(0, 8)}_${Date.now()}.${ext}`;
-      const url = await storeUploadedAsset('images', fileName, parsed.buffer, parsed.mime);
-      return res.json({ ok: true, url });
+      const saved = await storeUploadedAsset('images', fileName, parsed.buffer, parsed.mime, token);
+      return res.json({
+        ok: true,
+        url: saved.url,
+        storageBackend: saved.storageBackend,
+        ...(saved.supabaseError ? { supabaseError: saved.supabaseError } : {}),
+      });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Avatar upload failed.' });
     }
@@ -1098,8 +1183,20 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
 
       const isImage = Boolean(ALLOWED_IMAGE_MIME_TO_EXT[parsed.mime]);
       const finalName = `chat_${Date.now()}_${crypto.randomBytes(3).toString('hex')}_${originalName}`;
-      const url = await storeUploadedAsset(isImage ? 'images' : 'vault', finalName, parsed.buffer, parsed.mime);
-      return res.json({ ok: true, url, name: originalName });
+      const saved = await storeUploadedAsset(
+        isImage ? 'images' : 'vault',
+        finalName,
+        parsed.buffer,
+        parsed.mime,
+        token
+      );
+      return res.json({
+        ok: true,
+        url: saved.url,
+        name: originalName,
+        storageBackend: saved.storageBackend,
+        ...(saved.supabaseError ? { supabaseError: saved.supabaseError } : {}),
+      });
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Upload failed.' });
     }
@@ -1162,34 +1259,40 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
 
       const profilesMap = await fetchProfilesMap(client, dmPeerUserIds);
 
-      const rooms = rows.map((r) => {
-        const id = String(r.id);
-        const isMember = myRoleByGroup.has(id);
-        const canSeeInvite = Boolean(
-          user && (user.isAdmin || r.created_by === user.id || myRoleByGroup.get(id) === 'owner')
-        );
-        const peerId = peerIdByGroup.get(id);
-        const dmPeer = peerId ? profilesMap.get(peerId) || null : null;
-        return {
-          id,
-          name: r.kind === 'dm' && dmPeer ? dmPeer.displayName : String(r.name || 'Group'),
-          slug: String(r.slug || id),
-          description: String(r.description || ''),
-          avatarUrl: r.kind === 'dm' && dmPeer ? dmPeer.avatarUrl : sanitizeSafeUrl(r.avatar_url),
-          kind: r.kind === 'dm' ? 'dm' : 'group',
-          visibility: r.visibility === 'private' ? 'private' : 'public',
-          inviteCode: canSeeInvite ? (r.invite_code ? String(r.invite_code) : null) : null,
-          pinnedMessageId: r.pinned_message_id ? String(r.pinned_message_id) : null,
-          createdBy: r.created_by ? String(r.created_by) : null,
-          createdAt: String(r.created_at),
-          updatedAt: r.updated_at ? String(r.updated_at) : undefined,
-          memberCount: memberCountByGroup.get(id) || 0,
-          isMember,
-          myRole: myRoleByGroup.get(id) || null,
-          dmPeer,
-          lastMessage: null,
-        };
-      });
+      const rooms = await Promise.all(
+        rows.map(async (r) => {
+          const id = String(r.id);
+          const isMember = myRoleByGroup.has(id);
+          const canSeeInvite = Boolean(
+            user && (user.isAdmin || r.created_by === user.id || myRoleByGroup.get(id) === 'owner')
+          );
+          const peerId = peerIdByGroup.get(id);
+          const dmPeer = peerId ? profilesMap.get(peerId) || null : null;
+          const resolvedRoomAvatar =
+            r.kind === 'dm' && dmPeer
+              ? dmPeer.avatarUrl
+              : await resolveStoredAssetUrl(sanitizeSafeUrl(r.avatar_url));
+          return {
+            id,
+            name: r.kind === 'dm' && dmPeer ? dmPeer.displayName : String(r.name || 'Group'),
+            slug: String(r.slug || id),
+            description: String(r.description || ''),
+            avatarUrl: resolvedRoomAvatar,
+            kind: r.kind === 'dm' ? 'dm' : 'group',
+            visibility: r.visibility === 'private' ? 'private' : 'public',
+            inviteCode: canSeeInvite ? (r.invite_code ? String(r.invite_code) : null) : null,
+            pinnedMessageId: r.pinned_message_id ? String(r.pinned_message_id) : null,
+            createdBy: r.created_by ? String(r.created_by) : null,
+            createdAt: String(r.created_at),
+            updatedAt: r.updated_at ? String(r.updated_at) : undefined,
+            memberCount: memberCountByGroup.get(id) || 0,
+            isMember,
+            myRole: myRoleByGroup.get(id) || null,
+            dmPeer,
+            lastMessage: null,
+          };
+        })
+      );
 
       return res.json({ ok: true, rooms, schemaMissing: false });
     } catch (err: unknown) {
@@ -1652,30 +1755,32 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
         }
       }
 
-      const messages = rows.map((r) => {
-        const id = String(r.id);
-        const uid = String(r.user_id);
-        return {
-          id,
-          groupId: String(r.group_id),
-          userId: uid,
-          body: String(r.body || ''),
-          attachmentUrl: sanitizeSafeUrl(r.attachment_url),
-          attachmentName: String(r.attachment_name || ''),
-          replyToId: r.reply_to_id ? String(r.reply_to_id) : null,
-          createdAt: String(r.created_at),
-          editedAt: r.edited_at ? String(r.edited_at) : null,
-          reactions: reactionMap.get(id) || [],
-          author: profilesMap.get(uid) || {
-            id: uid,
-            displayName: 'Member',
-            avatarUrl: '',
-            bio: '',
-            role: 'member',
+      const messages = await Promise.all(
+        rows.map(async (r) => {
+          const id = String(r.id);
+          const uid = String(r.user_id);
+          return {
+            id,
+            groupId: String(r.group_id),
+            userId: uid,
+            body: String(r.body || ''),
+            attachmentUrl: await resolveStoredAssetUrl(sanitizeSafeUrl(r.attachment_url)),
+            attachmentName: String(r.attachment_name || ''),
+            replyToId: r.reply_to_id ? String(r.reply_to_id) : null,
             createdAt: String(r.created_at),
-          },
-        };
-      });
+            editedAt: r.edited_at ? String(r.edited_at) : null,
+            reactions: reactionMap.get(id) || [],
+            author: profilesMap.get(uid) || {
+              id: uid,
+              displayName: 'Member',
+              avatarUrl: '',
+              bio: '',
+              role: 'member',
+              createdAt: String(r.created_at),
+            },
+          };
+        })
+      );
 
       return res.json({ ok: true, messages });
     } catch (err: unknown) {

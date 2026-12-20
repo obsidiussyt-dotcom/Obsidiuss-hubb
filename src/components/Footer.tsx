@@ -37,6 +37,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab, onNavigate, onOpe
     { label: 'Reels', tab: 'reels' },
     { label: 'Devlogs', tab: 'announcements' },
     { label: 'My Profile', tab: 'profile' },
+    { label: 'Admin', tab: 'admin' },
   ];
 
   const categoryLinks: { label: string; category: ResourceCategory }[] = [

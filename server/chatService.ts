@@ -1049,7 +1049,7 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     }
   });
 
-  app.put('/api/profiles/me', async (req: Request, res: Response) => {
+  const handleSaveMyProfile = async (req: Request, res: Response) => {
     try {
       const token = extractToken(req);
       const user = await verifyUserFromToken(token);
@@ -1125,7 +1125,10 @@ export function attachChatService(httpServer: HttpServer, app: Express, deps: Ch
     } catch (err: unknown) {
       return res.status(500).json({ ok: false, message: err instanceof Error ? err.message : 'Unable to save profile.' });
     }
-  });
+  };
+
+  app.put('/api/profiles/me', handleSaveMyProfile);
+  app.post('/api/profiles/me', handleSaveMyProfile);
 
   app.post('/api/chat/avatar', async (req: Request, res: Response) => {
     try {
